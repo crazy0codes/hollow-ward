@@ -73,9 +73,14 @@ try {
   }
   const levelInfo = await page.evaluate(() => ({
     backroomLoaded: window.__HOLLOW_WARD__.backroomLoaded,
+    environment: window.__HOLLOW_WARD__.environment,
     navigationNodes: window.__HOLLOW_WARD__.navigationNodeCount,
     hidingSpots: window.__HOLLOW_WARD__.hidingSpotCount,
   }));
+  if (levelInfo.environment !== 'st-agnes-hospital' || levelInfo.backroomLoaded) {
+    throw new Error('Expected the St. Agnes hospital scene, not the legacy Backrooms: ' + JSON.stringify(levelInfo));
+  }
+  if (levelInfo.hidingSpots !== 3) throw new Error('Expected three hospital hiding lockers: ' + JSON.stringify(levelInfo));
   if (levelInfo.backroomLoaded && levelInfo.navigationNodes < 50) {
     throw new Error('Imported Backrooms navigation graph is too small: ' + JSON.stringify(levelInfo));
   }
@@ -99,29 +104,29 @@ try {
   }
 
   const hidePosition = await page.evaluate(() => window.__HOLLOW_WARD__.prepareHideTest());
-  if (levelInfo.backroomLoaded && !hidePosition) throw new Error('Could not approach a hiding locker.');
+  if (!hidePosition) throw new Error('Could not approach a hospital hiding locker.');
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
   const hiddenBefore = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
-  if (levelInfo.backroomLoaded && !hiddenBefore.hidden) throw new Error('E did not enter the hiding locker.');
+  if (!hiddenBefore.hidden) throw new Error('E did not enter the hospital hiding locker.');
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
   await page.evaluate(() => window.__HOLLOW_WARD__.stepForTest(24));
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true })));
   const hiddenAfter = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
   const hiddenDrift = Math.hypot(hiddenAfter.pos.x - hiddenBefore.pos.x, hiddenAfter.pos.z - hiddenBefore.pos.z);
-  if (levelInfo.backroomLoaded && (!hiddenAfter.hidden || hiddenDrift > 0.08)) {
+  if (!hiddenAfter.hidden || hiddenDrift > 0.08) {
     throw new Error('Hiding did not keep the player still and hidden: ' + JSON.stringify({hiddenBefore,hiddenAfter,hiddenDrift}));
   }
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
   const hideExit = await page.evaluate(() => ({hidden:window.__HOLLOW_WARD__.hidden, state:window.__HOLLOW_WARD__.state}));
-  if (levelInfo.backroomLoaded && (hideExit.hidden || hideExit.state !== 'playing')) {
+  if (hideExit.hidden || hideExit.state !== 'playing') {
     throw new Error('E did not let the player leave the hiding locker: ' + JSON.stringify(hideExit));
   }
   if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join('\n'));
 
   console.log('BROWSER MOVEMENT + HUNTER + HIDING PASS');
-  console.log('Navigation nodes: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
+  console.log('Environment: ' + levelInfo.environment + '; walkable cells: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
   console.log('Hunter chase: ' + hunterTravel.toFixed(2) + ' units in 0.4 simulated seconds');
 
   console.log('BROWSER MOVEMENT PASS');
