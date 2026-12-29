@@ -825,7 +825,7 @@ function endRun(won) {
   if(state==='won'||state==='lost')return;state=won?'won':'lost';controls.unlock();$('hud').classList.add('hidden');$('pause-screen').classList.add('hidden');$('end-screen').classList.remove('hidden');
   $('end-eyebrow').textContent=won?'ST. AGNES // DISCHARGE PAPERS':'ST. AGNES // INCIDENT REPORT';
   $('end-title').textContent=won?'YOU GOT OUT.':'PATIENT NOT FOUND.';
-  $('end-copy').textContent=won?'The receiver accepts the inversion. The maze goes silent. Then a front door opens somewhere inside the backroom. The monitor prints: SUBJECT 09 HAS BEEN COPIED. The intercom speaks in your voice, from somewhere behind you: “Welcome home.”':'The Attendant reaches you. The intercom announces: “Subject 09 returned to containment.” A monitor begins beeping beneath the silence.';
+  $('end-copy').textContent=won?'The receiver accepts the inversion. The hospital goes silent. Then a front door opens at the end of the sealed ward corridor. The monitor prints: SUBJECT 09 HAS BEEN COPIED. The intercom speaks in your voice, from somewhere behind you: “Welcome home.”':'The Attendant reaches you. The intercom announces: “Subject 09 returned to containment.” A monitor begins beeping beneath the silence.';
   cue(won?'door':'sting',won?.12:.3);
 }
 function toggleFlashlight(){if(state!=='playing')return;if(battery<=.5){flashlightOn=false;flashlight.visible=false;showMessage('The flashlight battery is dead.',1.8);cue('click');return;}flashlightOn=!flashlightOn;flashlight.visible=flashlightOn;cue('click',.08);}
