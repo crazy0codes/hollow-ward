@@ -185,7 +185,7 @@ function buildHospitalDetails() {
   hospitalSign('WARD B / OBSERVATION',new THREE.Vector3(cellPos(5,8).x,2.65,cellPos(5,8).z-2.62),0,1.85);
   hospitalSign('SURGERY // RESTRICTED',new THREE.Vector3(cellPos(3,5).x,2.65,cellPos(3,5).z-2.62),0,2.0);
   hospitalSign('ECHO RESEARCH / AUTHORIZED STAFF',new THREE.Vector3(cellPos(8,7).x,2.65,cellPos(8,7).z-2.62),0,2.3);
-  hospitalSign('B2 / SERVICE ACCESS',new THREE.Vector3(cellPos(8,7).x,2.65,cellPos(8,7).z-2.62),0,1.8);
+  hospitalSign('B2 / SERVICE ACCESS',new THREE.Vector3(cellPos(7,2).x,2.65,cellPos(7,2).z-2.62),0,1.8);
   for (const [r,c,rot] of [[1,4,0],[5,1,Math.PI/2],[5,8,Math.PI/2],[8,5,0]]) {
     const p=cellPos(r,c), rail=new THREE.Group(); rail.position.copy(p); rail.rotation.y=rot; scene.add(rail);
     box(3.4,.075,.075,M.metal,new THREE.Vector3(0,.92,-2.42),rail);
@@ -207,6 +207,22 @@ function buildHospitalDetails() {
   box(.48,.34,.035,new THREE.MeshStandardMaterial({color:0x102020,emissive:0x174c48,emissiveIntensity:.55}),new THREE.Vector3(-.42,1.29,.15),bench);
   for(let i=0;i<4;i++) box(.26,.018,.34,M.paper,new THREE.Vector3(.28+(i%2)*.32,1.04,-.12+Math.floor(i/2)*.2),bench);
   const red=new THREE.PointLight(0x9d2028,.22,3);red.position.set(.75,1.25,.25);bench.add(red);
+  // B2 utility run: corroded service pipes and a failing junction box.
+  const service=cellPos(7,2), pipeRack=new THREE.Group();pipeRack.position.copy(service);scene.add(pipeRack);
+  for(const [y,z,radius] of [[2.65,-1.8,.075],[2.42,-1.55,.055],[2.82,-1.3,.045]]){
+    const pipe=cylinder(radius,4.2,M.rust,new THREE.Vector3(0,y,z),pipeRack,12);pipe.rotation.z=Math.PI/2;
+  }
+  const junction=box(.62,.78,.24,M.darkWall,new THREE.Vector3(-1.85,1.62,-1.75),pipeRack);
+  box(.42,.12,.04,mat(0x7c252a,.65,.18),new THREE.Vector3(-1.85,1.82,-1.61),pipeRack);
+  const serviceLight=new THREE.PointLight(0x8e2828,.18,3);serviceLight.position.set(-1.85,2.15,-1.4);pipeRack.add(serviceLight);
+  // Bedside cabinets and monitor stands make the two patient wings read differently.
+  for(const [r,c,side] of [[1,2,1],[1,7,-1],[3,5,-1],[8,2,1]]){
+    const p=cellPos(r,c),cabinet=new THREE.Group();cabinet.position.set(p.x+side*1.48,0,p.z+.25);scene.add(cabinet);
+    box(.56,.68,.52,M.darkWall,new THREE.Vector3(0,.34,0),cabinet);
+    box(.6,.055,.56,M.trim,new THREE.Vector3(0,.7,0),cabinet);
+    box(.36,.24,.025,M.metal,new THREE.Vector3(0,.43,.27),cabinet);
+    const knob=cylinder(.035,.045,M.trim,new THREE.Vector3(.12,.43,.3),cabinet,8);knob.rotation.x=Math.PI/2;
+  }
   for(const [r,c] of [[2,5],[4,5],[6,5],[8,5]]) {
     const p=cellPos(r,c); box(.12,.1,2.4,M.metal,new THREE.Vector3(p.x+2.42,3.2,p.z),scene);
   }
@@ -777,7 +793,14 @@ function updateHud() {
   const count=signalStations.filter(item=>item.userData.activated).length;
   [...$('signal-pips').children].forEach((pip,i)=>pip.classList.toggle('filled',i<count));
   $('objective-text').textContent=isPlayerHidden?'HIDDEN // HOLD STILL':count<3?'Synchronize echo relays ('+count+'/3)':'Return to the inversion receiver';
-  $('location-label').textContent=enemyMode==='CHASE'?'ST. AGNES / MOVEMENT DETECTED':'ST. AGNES / RECOVERY WING';
+  const cell=toCell(camera.position);let zone='CENTRAL CORRIDOR';
+  if(cell.row>=8&&cell.col>=4)zone='MAIN RECEPTION';
+  else if(cell.row<=2&&cell.col<=4)zone='WARD A';
+  else if(cell.row<=2&&cell.col>=6)zone='WARD B';
+  else if(cell.row>=3&&cell.row<=4&&cell.col>=3&&cell.col<=7)zone='SURGERY';
+  else if(cell.row>=7&&cell.col<=3)zone='B2 SERVICE ACCESS';
+  else if(cell.row>=7&&cell.col>=5)zone='ECHO RESEARCH';
+  $('location-label').textContent=enemyMode==='CHASE'?'ST. AGNES / MOVEMENT DETECTED':'ST. AGNES / '+zone;
 }
 function startRun() {
   if(!world||!controls)return;
