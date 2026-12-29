@@ -12,7 +12,8 @@ Hollow Ward is a browser-based first-person horror prototype using Three.js, Rap
 - Three Echo Relays and the ECHO Inversion Receiver remain the main objective loop.
 - The Attendant state machine, apparition lunge, flashlight, battery, pause/restart and optional false-home finale remain in the project.
 - The title screen, story bible and README now identify St. Agnes as the setting.
-- The browser smoke test now asserts that the hospital is active and attempts the hiding-locker interaction.
+- Four interactive hinged fire doors have open/close state and Rapier collision; the browser smoke test checks their toggle.
+- The browser smoke test asserts the hospital is active, exercises all three hiding lockers, tests fire-door toggles, and verifies relay/receiver progression.
 
 ## Validation status
 
