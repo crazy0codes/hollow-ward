@@ -49,6 +49,8 @@ try {
   const scareTriggered = await page.evaluate(() => window.__HOLLOW_WARD__.triggerHospitalEventForTest());
   const scareAfter = await page.evaluate(() => window.__HOLLOW_WARD__.hospitalEventCount);
   if (!scareTriggered || scareAfter !== scareBefore + 1) throw new Error('Timed hospital scare event did not trigger.');
+  const investigation = await page.evaluate(() => window.__HOLLOW_WARD__.emitNoiseForTest(5));
+  if (!investigation.ok || investigation.mode !== 'SEARCH') throw new Error('Hunter did not investigate a loud sound: ' + JSON.stringify(investigation));
   // Some headless Chromium builds deny pointer lock despite rendering the page.
   // Verify the real keyboard event, then deterministically step the same controller.
   const before = await page.evaluate(() => window.__HOLLOW_WARD__.playerPosition);
@@ -150,10 +152,11 @@ try {
 
   if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join('\n'));
 
-  console.log('BROWSER MOVEMENT + HUNTER + HIDING + DOORS + OBJECTIVE + ATMOSPHERE PASS');
+  console.log('BROWSER MOVEMENT + HUNTER + INVESTIGATION + HIDING + DOORS + OBJECTIVE + ATMOSPHERE PASS');
   console.log('Environment: ' + levelInfo.environment + '; walkable cells: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
   console.log('Hunter chase: ' + hunterTravel.toFixed(2) + ' units in 0.4 simulated seconds');
   console.log('Hospital doors: 4 present; close/open collision toggle passed.');
+  console.log('Hunter investigation: loud player noise triggered SEARCH mode.');
   console.log('Atmosphere: timed PA / call-bell scare event triggered.');
   console.log('Echo objective: 3 relays synchronized; receiver gate and finale passed.');
 
