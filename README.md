@@ -1,6 +1,6 @@
 # Hollow Ward
 
-A first-person browser horror prototype moving beyond key hunting. The current gameplay loop asks players to synchronize three Echo Relays inside St. Agnes, a decaying abandoned hospital. Each relay makes the hostile entity more certain of the player's location. The final receiver inverts the signal and triggers a false-home reveal.
+A first-person browser horror prototype set inside St. Agnes, a decaying hospital abandoned after the ECHO Project. Explore six connected hospital zones, synchronize three Echo Relays, evade the Attendant, and reach the inversion receiver before the hospital learns your voice.
 
 ## Run locally
 
@@ -9,7 +9,7 @@ Requires Node.js 20.19+ or 22.12+ and npm.
     npm install
     npm run dev
 
-Open the Vite URL (normally http://localhost:5173). The dev server and production build attempt to fetch the pinned CC0 fallback model. Optional user-supplied GLBs should be copied into public/assets/ as described below.
+Open the Vite URL (normally http://localhost:5173). The dev server and production build attempt to fetch the pinned CC0 fallback hunter and a floor-tile prop. Optional user-supplied GLBs should be copied into public/assets/ as described below.
 
 Useful checks: npm run check, npm run build, npm run preview, and npm run test:browser.
 
@@ -26,7 +26,7 @@ Useful checks: npm run check, npm run build, npm run preview, and npm run test:b
 
 ## Current gameplay loop
 
-Explore the space and find three Echo Relays. Synchronizing a relay changes its lights, raises threat, and updates the anomaly's awareness. After all three relays are live, the hunter becomes aggressive. Return to the ECHO Inversion Receiver and interact with it. The receiver triggers a short finale in which the modular house's front-door animation is intended to play. The final message reveals that Subject 09 has been copied and that the entity knows the player's home.
+Explore the connected hospital zones: Main Reception, Ward A, Ward B, Surgery, the B2 service access, and the ECHO Research Laboratory. Find three Echo Relays. Synchronizing a relay changes its lights, raises threat, and updates the anomaly's awareness. After all three relays are live, the hunter becomes aggressive. Return to the ECHO Inversion Receiver and interact with it. The receiver triggers a short finale in which the modular house's front-door animation is intended to play. The final message reveals that Subject 09 has been copied and that the entity knows the player's home.
 
 No keys are required. Progress is made by interacting with the environment and escalating the entity, not by collecting items and opening a door.
 
@@ -46,8 +46,8 @@ Important: the uploaded binary models are not yet committed to this GitHub repos
 ## Architecture
 
 - Three.js — level scene, first-person controls, GLB loading and animation, fog, lighting and Web Audio.
-- Rapier — player movement/collision and imported Backrooms mesh collision.
-- Yuka — hunter path-search prototype over the authored walkable grid.
+- Rapier — player movement and collision against the authored hospital geometry.
+- Yuka — hunter path-search over the hospital's authored walkable grid.
 - Vite — development server and production build.
 
 ## Validation
