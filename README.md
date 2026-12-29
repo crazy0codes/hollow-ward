@@ -1,6 +1,6 @@
 # Hollow Ward
 
-A first-person browser horror prototype moving beyond key hunting. The current gameplay loop asks players to synchronize three echo relays inside an impossible Backrooms environment. Each relay makes the hostile entity more certain of the player's location. The final receiver inverts the signal and triggers a false-home reveal.
+A first-person browser horror prototype moving beyond key hunting. The current gameplay loop asks players to synchronize three Echo Relays inside St. Agnes, a decaying abandoned hospital. Each relay makes the hostile entity more certain of the player's location. The final receiver inverts the signal and triggers a false-home reveal.
 
 ## Run locally
 
