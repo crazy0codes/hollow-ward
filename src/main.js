@@ -65,10 +65,12 @@ function makeGrimeTexture(kind) {
   texture.anisotropy=4;return texture;
 }
 const wallGrime=makeGrimeTexture('wall'), floorGrime=makeGrimeTexture('floor');
-M.wall.map=wallGrime;M.wall.bumpMap=wallGrime;M.wall.bumpScale=.075;M.wall.roughnessMap=wallGrime;
-M.darkWall.map=wallGrime;M.darkWall.bumpMap=wallGrime;M.darkWall.bumpScale=.045;
-M.floor.map=floorGrime;M.floor.bumpMap=floorGrime;M.floor.bumpScale=.035;M.floor.roughnessMap=floorGrime;
-M.ceiling.map=wallGrime;M.ceiling.bumpMap=wallGrime;M.ceiling.bumpScale=.018;
+const wallData=wallGrime.clone(),floorData=floorGrime.clone();
+wallData.colorSpace=THREE.NoColorSpace;floorData.colorSpace=THREE.NoColorSpace;
+M.wall.map=wallGrime;M.wall.bumpMap=wallData;M.wall.bumpScale=.075;M.wall.roughnessMap=wallData;
+M.darkWall.map=wallGrime;M.darkWall.bumpMap=wallData;M.darkWall.bumpScale=.045;
+M.floor.map=floorGrime;M.floor.bumpMap=floorData;M.floor.bumpScale=.035;M.floor.roughnessMap=floorData;
+M.ceiling.map=wallGrime;M.ceiling.bumpMap=wallData;M.ceiling.bumpScale=.018;
 let scene, camera, renderer, composer, controls, world, kcc, playerBody, playerCollider, navGraph, navWorldPoints = new Map(), navGridLookup = new Map();
 let flashlight, flashlightTarget, flashlightOn = true, battery = 100, exitDoor, exitPivot, exitCollider, exitOpen = false;
 let enemyGroup, enemyModel, enemyLight, enemyMixer, enemyClips = {}, enemyFallback = false, enemyProcedural = false, enemyAssetName = 'procedural hunter';
@@ -180,11 +182,11 @@ function hospitalSign(text, position, rotationY = 0, width = 1.65) {
   panel.position.copy(position); panel.rotation.y=rotationY; scene.add(panel); return panel;
 }
 function buildHospitalDetails() {
-  hospitalSign('ST AGNES / MAIN RECEPTION',new THREE.Vector3(cellPos(5,0).x,2.72,cellPos(5,0).z-2.62),0,2.35);
+  hospitalSign('ST AGNES / MAIN RECEPTION',new THREE.Vector3(cellPos(5,1).x-CELL/2+.05,2.72,cellPos(5,1).z),Math.PI/2,2.35);
   hospitalSign('WARD A / PATIENT ROOMS',new THREE.Vector3(cellPos(1,4).x,2.65,cellPos(1,4).z-2.62),0,1.85);
   hospitalSign('WARD B / OBSERVATION',new THREE.Vector3(cellPos(5,8).x,2.65,cellPos(5,8).z-2.62),0,1.85);
-  hospitalSign('SURGERY // RESTRICTED',new THREE.Vector3(cellPos(3,5).x,2.65,cellPos(3,5).z-2.62),0,2.0);
-  hospitalSign('ECHO RESEARCH / AUTHORIZED STAFF',new THREE.Vector3(cellPos(8,7).x,2.65,cellPos(8,7).z-2.62),0,2.3);
+  hospitalSign('SURGERY // RESTRICTED',new THREE.Vector3(cellPos(3,7).x+CELL/2-.05,2.65,cellPos(3,7).z),-Math.PI/2,2.0);
+  hospitalSign('ECHO RESEARCH / AUTHORIZED STAFF',new THREE.Vector3(cellPos(8,9).x+CELL/2-.05,2.65,cellPos(8,9).z),-Math.PI/2,2.3);
   hospitalSign('B2 / SERVICE ACCESS',new THREE.Vector3(cellPos(7,2).x,2.65,cellPos(7,2).z-2.62),0,1.8);
   for (const [r,c,rot] of [[1,4,0],[5,1,Math.PI/2],[5,8,Math.PI/2],[8,5,0]]) {
     const p=cellPos(r,c), rail=new THREE.Group(); rail.position.copy(p); rail.rotation.y=rot; scene.add(rail);
