@@ -1070,6 +1070,7 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
     get monsterHasAnimation() { return Boolean(enemyMixer); },
     get apparitionVisible() { return Boolean(apparitionGroup?.visible); },
     get backroomLoaded() { return backroomLoaded; },
+    get environment() { return 'st-agnes-hospital'; },
     get finaleActive() { return finaleActive; },
     get relayCount() { return signalStations.filter(item=>item.userData.activated).length; },
     get enemyPosition() { return enemyGroup ? {x:enemyGroup.position.x,y:enemyGroup.position.y,z:enemyGroup.position.z} : null; },
