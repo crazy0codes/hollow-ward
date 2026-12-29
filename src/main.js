@@ -76,7 +76,7 @@ let flashlight, flashlightTarget, flashlightOn = true, battery = 100, exitDoor, 
 let enemyGroup, enemyModel, enemyLight, enemyMixer, enemyClips = {}, enemyFallback = false, enemyProcedural = false, enemyAssetName = 'procedural hunter';
 let backroomLoaded = false, backroomGroup = null, backroomBounds = null, playerSpawn = null, enemySpawn = null, houseGroup = null, houseMixer = null, finaleActive = false, finaleClock = 0, receiverConsole = null;
 let apparitionGroup, apparitionModel, apparitionActive = false, apparitionClock = 0, nextApparitionAt = 32;
-let signalStations = [], hidingSpots = [], interactive = [], wallVisuals = [], lamps = [], nearestInteractable = null, wallParts = [], trimParts = [];
+let signalStations = [], hidingSpots = [], hospitalDoors = [], interactive = [], wallVisuals = [], lamps = [], nearestInteractable = null, wallParts = [], trimParts = [];
 let isPlayerHidden = false, currentHideSpot = null, restoreFlashlightAfterHide = false;
 let state = 'menu', elapsed = 0, messageTimer = 0, threat = 0, verticalSpeed = 0, bob = 0, footstep = 0, initializationError = null, frameCount = 0, gameReady = false;
 let lastDesired = { x: 0, y: 0, z: 0 }, lastActual = { x: 0, y: 0, z: 0 };
@@ -182,6 +182,50 @@ function hospitalSign(text, position, rotationY = 0, width = 1.65) {
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(width,.42),new THREE.MeshStandardMaterial({map:texture,roughness:.88,metalness:.12}));
   panel.position.copy(position); panel.rotation.y=rotationY; scene.add(panel); return panel;
+}
+function setHospitalDoorState(door, open) {
+  if(!door || door.open===open)return;
+  if(open){
+    if(door.collider){world.removeCollider(door.collider,true);door.collider=null;}
+    if(door.body){world.removeRigidBody(door.body);door.body=null;}
+    door.pivot.rotation.y=door.openAngle;
+    door.open=true;
+  }else{
+    door.pivot.rotation.y=0;
+    const center=door.position.clone().add(new THREE.Vector3(0,1.25,0).applyAxisAngle(new THREE.Vector3(0,1,0),door.rotationY));
+    const fixed=fixedBox(2.35,2.5,.14,center,door.rotationY,'fire-door');
+    door.body=fixed.body;door.collider=fixed.collider;door.open=false;
+  }
+}
+function buildHospitalDoors() {
+  hospitalDoors=[];
+  const entries=[
+    {name:'WARD A FIRE DOOR',a:[1,1],b:[2,1]},
+    {name:'WARD B FIRE DOOR',a:[1,8],b:[2,8]},
+    {name:'SURGERY FIRE DOOR',a:[4,5],b:[5,5]},
+    {name:'ECHO LAB FIRE DOOR',a:[7,7],b:[8,7]},
+  ];
+  for(const entry of entries){
+    const a=cellPos(entry.a[0],entry.a[1]),b=cellPos(entry.b[0],entry.b[1]);
+    const position=new THREE.Vector3((a.x+b.x)/2,0,(a.z+b.z)/2);
+    const frame=new THREE.Group();frame.position.copy(position);scene.add(frame);
+    const frameMat=M.metal,doorMat=new THREE.MeshStandardMaterial({color:0x343a3b,roughness:.76,metalness:.28});
+    for(const side of [-1,1]){
+      box(.16,2.72,.2,frameMat,new THREE.Vector3(side*1.28,1.36,0),frame);
+      box(1.28,2.55,.2,M.darkWall,new THREE.Vector3(side*1.91,1.275,0),frame);
+      fixedBox(1.28,2.55,.2,new THREE.Vector3(position.x+side*1.91,1.275,position.z),0,'fire-door-sidewall');
+    }
+    box(2.72,.18,.2,frameMat,new THREE.Vector3(0,2.66,0),frame);
+    const pivot=new THREE.Group();pivot.position.set(-1.19,0,0);frame.add(pivot);
+    box(2.35,2.5,.13,doorMat,new THREE.Vector3(1.175,1.25,0),pivot);
+    box(.62,.58,.035,M.glass,new THREE.Vector3(1.18,1.76,.085),pivot);
+    box(.48,.035,.045,M.metal,new THREE.Vector3(1.18,1.25,.09),pivot);
+    cylinder(.045,.09,M.trim,new THREE.Vector3(2.08,1.22,.1),pivot,8);
+    const door={name:entry.name,position,pivot,open:true,openAngle:-Math.PI/2,rotationY:0,body:null,collider:null};
+    pivot.rotation.y=door.openAngle;
+    const root=frame;root.userData={targetType:'door',doorIndex:hospitalDoors.length,name:entry.name};
+    interactive.push(root);hospitalDoors.push(door);
+  }
 }
 function buildHospitalDetails() {
   hospitalSign('ST AGNES / MAIN RECEPTION',new THREE.Vector3(cellPos(5,1).x-CELL/2+.05,2.72,cellPos(5,1).z),Math.PI/2,2.35);
@@ -813,6 +857,7 @@ function startRun() {
   state='playing';elapsed=0;battery=100;flashlightOn=true;flashlight.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
   if(apparitionGroup)apparitionGroup.visible=false;
   if(houseGroup){scene.remove(houseGroup);houseGroup=null;houseMixer=null;}
+  for(const door of hospitalDoors)setHospitalDoorState(door,true);
   for(const station of signalStations){
     station.userData.activated=false;station.userData.panel.material.emissiveIntensity=.12;station.userData.panel.material.color.set(0x4a151b);
     station.userData.orb.material.emissiveIntensity=.5;station.userData.orb.material.color.set(0x8c2026);
@@ -838,6 +883,11 @@ function interact(target) {
   if(!target)return;
   const data=target.userData||{};
   if(data.targetType==='hidingSpot'){if(isPlayerHidden)leaveHideSpot();else enterHideSpot(target);return;}
+  if(data.targetType==='door'){
+    const door=hospitalDoors[data.doorIndex];
+    if(door){setHospitalDoorState(door,!door.open);showMessage(door.name+(door.open?' opened.':' closed.'),1.8);cue('door',.07);}
+    return;
+  }
   if(data.targetType==='station'){
     if(data.activated){showMessage(data.name+' is already synchronized. It is still listening.',2.6);return;}
     data.activated=true;
@@ -868,12 +918,12 @@ function findInteraction() {
   for(const hit of hits){
     let root=hit.object;
     while(root&&root!==scene&&root.userData?.targetType===undefined)root=root.parent;
-    if(root&&root.userData?.targetType!==undefined){nearestInteractable=root;const type=root.userData.targetType;$('interaction-text').textContent=type==='station'?(root.userData.activated?'Inspect '+root.userData.name:'Synchronize '+root.userData.name):type==='receiver'?'Invert the signal':type==='note'?'Read the note':type==='hidingSpot'?'Hide in locker':'Interact';$('interaction-prompt').classList.remove('hidden');$('crosshair').classList.add('active');break;}
+    if(root&&root.userData?.targetType!==undefined){nearestInteractable=root;const type=root.userData.targetType;$('interaction-text').textContent=type==='station'?(root.userData.activated?'Inspect '+root.userData.name:'Synchronize '+root.userData.name):type==='receiver'?'Invert the signal':type==='note'?'Read the note':type==='hidingSpot'?'Hide in locker':type==='door'?(hospitalDoors[root.userData.doorIndex]?.open?'Close fire door':'Open fire door'):'Interact';$('interaction-prompt').classList.remove('hidden');$('crosshair').classList.add('active');break;}
   }
   if(!nearestInteractable){
     const pos=camera.position;
-    const close=interactive.find(item=>item.visible&&item.position.distanceTo(pos)<2.1&&['station','receiver','note','hidingSpot'].includes(item.userData?.targetType));
-    if(close){nearestInteractable=close;const type=close.userData.targetType;$('interaction-text').textContent=type==='station'?(close.userData.activated?'Inspect '+close.userData.name:'Synchronize '+close.userData.name):type==='receiver'?'Invert the signal':type==='note'?'Read the note':'Hide in locker';$('interaction-prompt').classList.remove('hidden');}
+    const close=interactive.find(item=>item.visible&&item.position.distanceTo(pos)<2.1&&['station','receiver','note','hidingSpot','door'].includes(item.userData?.targetType));
+    if(close){nearestInteractable=close;const type=close.userData.targetType;$('interaction-text').textContent=type==='station'?(close.userData.activated?'Inspect '+close.userData.name:'Synchronize '+close.userData.name):type==='receiver'?'Invert the signal':type==='note'?'Read the note':type==='door'?(hospitalDoors[close.userData.doorIndex]?.open?'Close fire door':'Open fire door'):'Hide in locker';$('interaction-prompt').classList.remove('hidden');}
   }
 }
 function handleInput(dt) {
@@ -1102,6 +1152,9 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
     get environment() { return 'st-agnes-hospital'; },
     get finaleActive() { return finaleActive; },
     get relayCount() { return signalStations.filter(item=>item.userData.activated).length; },
+    get hospitalDoorCount() { return hospitalDoors.length; },
+    get hospitalDoorStates() { return hospitalDoors.map(door=>door.open); },
+    toggleHospitalDoorForTest(index) { const door=hospitalDoors[index];if(!door)return false;setHospitalDoorState(door,!door.open);return door.open; },
     activateRelayForTest(index) { const station=signalStations[index];if(!station)return false;interact(station);return station.userData.activated; },
     activateReceiverForTest() { interact(receiverConsole);return finaleActive; },
     get enemyPosition() { return enemyGroup ? {x:enemyGroup.position.x,y:enemyGroup.position.y,z:enemyGroup.position.z} : null; },
