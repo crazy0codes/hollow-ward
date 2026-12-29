@@ -10,7 +10,7 @@ At 2:17 AM, the protagonist wakes in St. Agnes Hospital, closed after the ECHO P
 
 Seventeen years earlier, Project ECHO tried to reconstruct human memory from neurological recordings. The researchers believed they were making a controllable copy of a mind. They had unknowingly built a receiver for something that had learned to imitate the dead. Staff used the term The Attendant because it spoke in a nurse's voice to draw people into sealed rooms.
 
-The experiment's last subject, Subject 09, survived a failed attempt to bind the entity to a living nervous system. Their memory was erased. The player believes the goal is to understand the backroom; the truth is that they are the experiment's missing component.
+The experiment's last subject, Subject 09, survived a failed attempt to bind the entity to a living nervous system. Their memory was erased. The player believes the goal is to understand what happened inside St. Agnes; the truth is that they are the experiment's missing component.
 
 The entity is not a tortured human. It is an inhuman predator that uses voices and familiar spaces to lure its victims. The human conspiracy explains how it entered; it does not excuse what it is.
 
