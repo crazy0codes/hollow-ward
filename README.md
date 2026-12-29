@@ -41,7 +41,7 @@ Optional models:
 - `public/assets/RobotExpressive.glb` — CC0 fallback hunter fetched by the asset setup script.
 - `public/assets/corridor-floor-tile.glb` — optional CC0 floor dressing.
 
-The game must remain playable without user-supplied models; the procedural hospital and fallback hunter are used when optional assets are absent.
+Four interactive hinged fire doors separate the main hospital thresholds. Players can open or close them with E; closed doors use Rapier collision. The game must remain playable without user-supplied models; the procedural hospital and fallback hunter are used when optional assets are absent.
 
 ## Architecture
 
