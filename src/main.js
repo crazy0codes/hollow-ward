@@ -142,7 +142,7 @@ function drawHospital() {
   scene.add(new THREE.Mesh(mergeGeometries(floorParts, false), M.floor));
   scene.add(new THREE.Mesh(mergeGeometries(ceilingParts, false), M.ceiling));
   for (const [r, c, power] of [[1,2,.72],[1,7,.45],[3,5,.6],[5,3,.65],[5,7,.4],[8,2,.35],[8,7,.52]]) addLamp(r, c, power);
-  buildBeds(); buildCurtains();
+  buildBeds(); buildCurtains(); buildNurseStation(); buildHospitalDetails(); buildHospitalDoors();
 }
 function buildBeds() {
   for (const b of [{ r:1,c:2,rot:0 }, { r:1,c:7,rot:Math.PI/2 }, { r:3,c:5,rot:Math.PI/2 }, { r:8,c:2,rot:0 }]) {
