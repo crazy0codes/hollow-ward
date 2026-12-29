@@ -97,7 +97,7 @@ function toCell(pos) {
 function openCell(r, c) { return walkable.has(r + ',' + c); }
 function box(w, h, d, material, pos, parent = scene) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.position.copy(pos); mesh.castShadow = false; mesh.receiveShadow = false; parent.add(mesh); return mesh;
+  mesh.position.copy(pos); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 function fixedBox(w, h, d, pos, rotationY = 0, tag = 'wall') {
   const q = { x: 0, y: Math.sin(rotationY / 2), z: 0, w: Math.cos(rotationY / 2) };
@@ -107,7 +107,7 @@ function fixedBox(w, h, d, pos, rotationY = 0, tag = 'wall') {
 }
 function cylinder(radius, height, material, pos, parent = scene, segments = 10) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, segments), material);
-  mesh.position.copy(pos); mesh.castShadow = false; parent.add(mesh); return mesh;
+  mesh.position.copy(pos); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 function addWall(w, d, pos) {
   // Batch static wall visuals to keep the level's draw-call count low.
@@ -139,12 +139,12 @@ function drawHospital() {
     if (!openCell(r + 1, c)) addWall(CELL, WALL_T, new THREE.Vector3(p.x, 0, p.z + CELL / 2));
   }
   const wallMesh = new THREE.Mesh(mergeGeometries(wallParts, false), M.wall);
-  scene.add(wallMesh); wallVisuals.push(wallMesh);
+  wallMesh.castShadow = true; wallMesh.receiveShadow = true; scene.add(wallMesh); wallVisuals.push(wallMesh);
   scene.add(new THREE.Mesh(mergeGeometries(trimParts, false), M.darkWall));
-  scene.add(new THREE.Mesh(mergeGeometries(floorParts, false), M.floor));
-  scene.add(new THREE.Mesh(mergeGeometries(ceilingParts, false), M.ceiling));
+  const floorMesh = new THREE.Mesh(mergeGeometries(floorParts, false), M.floor); floorMesh.receiveShadow = true; scene.add(floorMesh);
+  const ceilingMesh = new THREE.Mesh(mergeGeometries(ceilingParts, false), M.ceiling); ceilingMesh.receiveShadow = true; scene.add(ceilingMesh);
   for (const [r, c, power] of [[1,2,.72],[1,7,.45],[3,5,.6],[5,3,.65],[5,7,.4],[8,2,.35],[8,7,.52]]) addLamp(r, c, power);
-  buildBeds(); buildCurtains(); buildNurseStation(); buildHospitalDetails(); buildHospitalDoors();
+  buildBeds(); buildCurtains(); buildNurseStation(); buildHospitalDetails(); buildHospitalAtmosphere(); buildHospitalDoors();
 }
 function buildBeds() {
   for (const b of [{ r:1,c:2,rot:0 }, { r:1,c:7,rot:Math.PI/2 }, { r:3,c:5,rot:Math.PI/2 }, { r:8,c:2,rot:0 }]) {
@@ -279,6 +279,81 @@ function buildHospitalDetails() {
   for(const [r,c] of [[2,5],[4,5],[6,5],[8,5]]) {
     const p=cellPos(r,c); box(.12,.1,2.4,M.metal,new THREE.Vector3(p.x+2.42,3.2,p.z),scene);
   }
+}
+
+// Layered environmental dressing: architectural trim, medical infrastructure and floor storytelling.
+function buildHospitalAtmosphere() {
+  const stainless = new THREE.MeshStandardMaterial({ color:0x657176, roughness:.34, metalness:.72 });
+  const enamel = new THREE.MeshStandardMaterial({ color:0xb9b7a9, roughness:.78, metalness:.08 });
+  const rubber = new THREE.MeshStandardMaterial({ color:0x171a1b, roughness:.92 });
+  const warning = new THREE.MeshStandardMaterial({ color:0x5a2925, roughness:.86 });
+  const glowBlue = new THREE.MeshStandardMaterial({ color:0x9ab8bd, emissive:0x5c8c98, emissiveIntensity:.48, roughness:.4 });
+  // Ceiling service conduits and recessed fluorescent fixtures give corridors a readable scale.
+  for (const [r,c] of [[1,4],[3,4],[5,2],[5,6],[8,5],[9,5]]) {
+    const p=cellPos(r,c), fixture=new THREE.Group(); fixture.position.set(p.x,WALL_H-.16,p.z); scene.add(fixture);
+    box(1.72,.12,.62,M.dark,new THREE.Vector3(0,0,0),fixture);
+    box(1.48,.035,.42,glowBlue,new THREE.Vector3(0,-.075,0),fixture);
+    const light=new THREE.PointLight(0xa9c5cb,.22,6,2); light.position.set(0,-.22,0); fixture.add(light);
+    for(const x of [-.72,.72]) box(.08,.035,.5,stainless,new THREE.Vector3(x,-.09,0),fixture);
+  }
+  // Medical gas outlets, call buttons and power rails along patient-room walls.
+  for(const [r,c,side] of [[1,2,1],[1,7,-1],[3,5,1],[8,2,1]]) {
+    const p=cellPos(r,c), panel=new THREE.Group(); panel.position.set(p.x+side*1.18,1.55,p.z-1.12); panel.rotation.y=side>0?Math.PI/2:-Math.PI/2; scene.add(panel);
+    box(.72,.48,.07,enamel,new THREE.Vector3(0,0,0),panel);
+    for(let i=0;i<3;i++){
+      const port=cylinder(.065,.035,i===1?warning:stainless,new THREE.Vector3(-.22+i*.22,.07,.055),panel,12); port.rotation.x=Math.PI/2;
+      box(.09,.035,.025,glowBlue,new THREE.Vector3(-.22+i*.22,-.12,.055),panel);
+    }
+    box(.16,.08,.035,warning,new THREE.Vector3(.22,-.19,.06),panel);
+  }
+  // Wall-mounted patient monitors with restrained green waveforms.
+  for(const [r,c,side] of [[1,2,-1],[1,7,1],[3,5,-1],[8,2,-1]]) {
+    const p=cellPos(r,c), monitor=new THREE.Group(); monitor.position.set(p.x+side*1.18,1.78,p.z+.35); monitor.rotation.y=side>0?-Math.PI/2:Math.PI/2; scene.add(monitor);
+    box(.68,.48,.12,rubber,new THREE.Vector3(0,0,0),monitor);
+    const screen=new THREE.Mesh(new THREE.PlaneGeometry(.57,.34),new THREE.MeshBasicMaterial({color:0x102b2a})); screen.position.z=.066; monitor.add(screen);
+    const points=[]; for(let i=0;i<32;i++){const x=-.26+i*.016;const y=(i%9===4||i%9===5)?.09:Math.sin(i*.8)*.018;points.push(new THREE.Vector3(x,y,.073));}
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x71b9a2})); monitor.add(line);
+    const status=new THREE.PointLight(0x3d9c80,.08,1.4);status.position.set(0,-.2,.18);monitor.add(status);
+  }
+  // Floor scuffs and dried contamination are transparent, irregular decals rather than flat coloured tiles.
+  let seed=781; const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const decalCanvas=document.createElement('canvas');decalCanvas.width=256;decalCanvas.height=256;
+  const ctx=decalCanvas.getContext('2d');ctx.clearRect(0,0,256,256);
+  for(let i=0;i<90;i++){const x=128+(rand()-.5)*150,y=128+(rand()-.5)*150,rx=2+rand()*15,ry=2+rand()*9;ctx.fillStyle='rgba(26,20,18,'+(.025+rand()*.09)+')';ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*Math.PI,0,Math.PI*2);ctx.fill();}
+  const decalTexture=new THREE.CanvasTexture(decalCanvas);decalTexture.colorSpace=THREE.SRGBColorSpace;
+  const decalMaterial=new THREE.MeshBasicMaterial({map:decalTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  for(const [r,c] of [[1,3],[2,4],[3,5],[5,2],[5,7],[7,2],[8,6],[9,4]]){
+    const p=cellPos(r,c),decal=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.0),decalMaterial);decal.rotation.x=-Math.PI/2;decal.position.set(p.x,.002,p.z);decal.rotation.z=rand()*Math.PI;scene.add(decal);
+  }
+  // Rusted service pipework, cable trays and junction boxes in the B2 wing.
+  const service=cellPos(7,2),rack=new THREE.Group();rack.position.copy(service);scene.add(rack);
+  for(const [y,z,rad] of [[3.12,-2.18,.055],[2.94,-1.98,.085],[2.76,-1.78,.045]]){
+    const pipe=cylinder(rad,4.65,stainless,new THREE.Vector3(0,y,z),rack,14);pipe.rotation.z=Math.PI/2;
+    for(const x of [-1.8,-.6,.6,1.8]){const clamp=cylinder(rad*1.5,.08,M.dark,new THREE.Vector3(x,y,z),rack,12);clamp.rotation.z=Math.PI/2;}
+  }
+  box(1.0,.12,.24,M.dark,new THREE.Vector3(0,3.31,-2.22),rack);
+  for(let i=0;i<8;i++)box(.025,.025,.25,warning,new THREE.Vector3(-.42+i*.12,3.39,-2.22),rack);
+  const junction=box(.52,.68,.2,M.darkWall,new THREE.Vector3(-2.05,1.72,-1.82),rack);
+  box(.32,.18,.025,warning,new THREE.Vector3(-2.05,1.84,-1.70),rack);
+  const alarm=new THREE.PointLight(0xa52c28,.16,2.4);alarm.position.set(-2.05,2.1,-1.55);rack.add(alarm);
+  // Operating theatre gets a proper multi-bulb surgical head and articulated arm.
+  const op=cellPos(3,5),arm=new THREE.Group();arm.position.set(op.x-.65,3.18,op.z-.25);scene.add(arm);
+  cylinder(.055,.52,stainless,new THREE.Vector3(0,.05,0),arm,12);
+  const head=new THREE.Group();head.position.set(0,-.22,0);arm.add(head);
+  cylinder(.48,.12,stainless,new THREE.Vector3(0,0,0),head,24);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const bulb=new THREE.Mesh(new THREE.CircleGeometry(.075,12),new THREE.MeshBasicMaterial({color:0xd8e7df}));bulb.position.set(Math.cos(a)*.3,-.065,Math.sin(a)*.3);bulb.rotation.x=-Math.PI/2;head.add(bulb);}
+  const surgicalBeam=new THREE.SpotLight(0xd6e4dc,1.15,5,Math.PI/5,.7,1.5);surgicalBeam.position.set(op.x-.65,2.9,op.z-.25);surgicalBeam.target.position.set(op.x+1.35,.9,op.z+.45);scene.add(surgicalBeam,surgicalBeam.target);
+  // ECHO lab: glass specimen cylinders and a cold instrument status strip.
+  const lab=cellPos(8,7),specimens=new THREE.Group();specimens.position.set(lab.x+.72,0,lab.z-.18);scene.add(specimens);
+  const glass=new THREE.MeshPhysicalMaterial({color:0x8bb9b6,roughness:.12,metalness:.08,transparent:true,opacity:.3,transmission:.25});
+  for(let i=0;i<3;i++){
+    const x=-.48+i*.48;
+    cylinder(.13,.46,glass,new THREE.Vector3(x,1.22,0),specimens,18);
+    cylinder(.135,.035,stainless,new THREE.Vector3(x,1.0,0),specimens,18);
+    cylinder(.135,.035,stainless,new THREE.Vector3(x,1.45,0),specimens,18);
+    const fluid=cylinder(.095,.16,mat(0x6c292d,.28,.12),new THREE.Vector3(x,1.17,0),specimens,16);
+  }
+  const labStrip=new THREE.PointLight(0x4e9c91,.3,3);labStrip.position.set(lab.x,1.6,lab.z+.4);scene.add(labStrip);
 }
 
 function buildCurtains() {
@@ -800,8 +875,9 @@ async function loadOptionalAssets() {
   } catch { /* Optional asset: missing or malformed tile never blocks startup. */ }
 }
 function setupRenderer() {
-  renderer = new THREE.WebGLRenderer({canvas:$('game-canvas'),antialias:false,powerPreference:'high-performance',stencil:false});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25)); renderer.setSize(innerWidth,innerHeight,false);
+  renderer = new THREE.WebGLRenderer({canvas:$('game-canvas'),antialias:true,powerPreference:'high-performance',stencil:false});
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5)); renderer.setSize(innerWidth,innerHeight,false);
   renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.84;
   scene = new THREE.Scene(); scene.background=new THREE.Color(0x030406); scene.fog=new THREE.FogExp2(0x080a0d,.0175);
   camera = new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.05,90); camera.position.set(0,1.45,0); scene.add(camera);
@@ -810,6 +886,7 @@ function setupRenderer() {
   camera.add(new THREE.AudioListener());
   scene.add(new THREE.HemisphereLight(0x5d6b78,0x080607,.42),new THREE.AmbientLight(0x4e515c,.12));
   flashlight = new THREE.SpotLight(0xe4efff,62,23,Math.PI/7.2,.42,1.5);
+  flashlight.castShadow = true; flashlight.shadow.mapSize.set(1024,1024); flashlight.shadow.camera.near=.2; flashlight.shadow.camera.far=24; flashlight.shadow.bias=-.00012;
   flashlight.position.set(0,-.04,.05); flashlightTarget=new THREE.Object3D(); flashlightTarget.position.set(0,-.03,-1);
   camera.add(flashlight,flashlightTarget); flashlight.target=flashlightTarget;
   // CSS film grain/vignette preserve atmosphere without an expensive full-screen GPU pipeline.
