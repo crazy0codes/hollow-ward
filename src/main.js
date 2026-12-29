@@ -124,8 +124,8 @@ function addLamp(row, col, power) {
   const p = cellPos(row, col);
   box(1.12, 0.11, 0.4, M.dark, new THREE.Vector3(p.x, WALL_H - 0.23, p.z));
   const tube = box(0.88, 0.035, 0.18, new THREE.MeshStandardMaterial({ color: 0xa9c2ca, emissive: 0x94b6c0, emissiveIntensity: 0.8 }), new THREE.Vector3(p.x, WALL_H - 0.3, p.z));
-  const light = new THREE.PointLight(0xaec8d0, power, 8, 2); light.position.set(p.x, WALL_H - 0.48, p.z); scene.add(light);
-  lamps.push({ tube, light, base: power, clock: Math.random() * 10 });
+  const light = new THREE.PointLight(0xc7e4f0, power * 2.8, 12, 1.65); light.position.set(p.x, WALL_H - 0.48, p.z); scene.add(light);
+  lamps.push({ tube, light, base: power * 2.8, clock: Math.random() * 10 });
 }
 function drawHospital() {
   const floorParts = [], ceilingParts = [];
@@ -977,14 +977,14 @@ function setupRenderer() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25)); renderer.setSize(innerWidth,innerHeight,false);
   renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.NoToneMapping; renderer.toneMappingExposure=.84;
-  scene = new THREE.Scene(); scene.background=new THREE.Color(0x030406); scene.fog=new THREE.FogExp2(0x080a0d,.021);
+  scene = new THREE.Scene(); scene.background=new THREE.Color(0x101419); scene.fog=new THREE.FogExp2(0x151a20,.012);
   camera = new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.05,90); camera.position.set(0,1.45,0); scene.add(camera);
   controls = new PointerLockControls(camera,document.body); controls.pointerSpeed=.78; controls.minPolarAngle=.2; controls.maxPolarAngle=Math.PI-.2;
   controls.addEventListener('unlock',()=>{if(state==='playing')pauseRun();});
   camera.add(new THREE.AudioListener());
-  scene.add(new THREE.HemisphereLight(0x788b98,0x17100e,.56),new THREE.AmbientLight(0x4e515c,.075));
+  scene.add(new THREE.HemisphereLight(0xb9cbd8,0x45413b,1.05),new THREE.AmbientLight(0x9aa5b2,.32));
   // Low-energy local bounce fill improves indirect readability; this is not ray-traced GI.
-  const bounce = new THREE.PointLight(0x657985,.16,13,2); bounce.position.set(0,2.65,0); scene.add(bounce);
+  const bounce = new THREE.PointLight(0x9aafbd,.38,18,2); bounce.position.set(0,2.65,0); scene.add(bounce);
   flashlight = new THREE.SpotLight(0xe4efff,78,25,Math.PI/7.2,.48,1.35);
   flashlight.castShadow = true; flashlight.shadow.mapSize.set(1024,1024); flashlight.shadow.camera.near=.15; flashlight.shadow.camera.far=26; flashlight.shadow.bias=-.00008; flashlight.shadow.normalBias=.025;
   flashlight.position.set(0,-.04,.05); flashlightTarget=new THREE.Object3D(); flashlightTarget.position.set(0,-.03,-1);
