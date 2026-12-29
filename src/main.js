@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EffectComposer, EffectPass, RenderPass, BloomEffect, NoiseEffect, VignetteEffect } from 'postprocessing';
+import { EffectComposer, EffectPass, RenderPass, BloomEffect, NoiseEffect, VignetteEffect, NormalPass, SSAOEffect, ToneMappingEffect, ToneMappingMode, BlendFunction } from 'postprocessing';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as YUKA from 'yuka';
 import './styles.css';
@@ -71,7 +71,8 @@ M.wall.map=wallGrime;M.wall.bumpMap=wallData;M.wall.bumpScale=.075;M.wall.roughn
 M.darkWall.map=wallGrime;M.darkWall.bumpMap=wallData;M.darkWall.bumpScale=.045;
 M.floor.map=floorGrime;M.floor.bumpMap=floorData;M.floor.bumpScale=.035;M.floor.roughnessMap=floorData;
 M.ceiling.map=wallGrime;M.ceiling.bumpMap=wallData;M.ceiling.bumpScale=.018;
-let scene, camera, renderer, composer, controls, world, kcc, playerBody, playerCollider, navGraph, navWorldPoints = new Map(), navGridLookup = new Map();
+let scene, camera, renderer, composer, normalPass, ssaoEffect, toneMappingEffect, controls, world, kcc, playerBody, playerCollider, navGraph, navWorldPoints = new Map(), navGridLookup = new Map();
+let flashlightVolume;
 let flashlight, flashlightTarget, flashlightOn = true, battery = 100, exitDoor, exitPivot, exitCollider, exitOpen = false;
 let enemyGroup, enemyModel, enemyLight, enemyMixer, enemyClips = {}, enemyFallback = false, enemyProcedural = false, enemyAssetName = 'procedural hunter';
 let backroomLoaded = false, backroomGroup = null, backroomBounds = null, playerSpawn = null, enemySpawn = null, houseGroup = null, houseMixer = null, finaleActive = false, finaleClock = 0, receiverConsole = null;
@@ -974,20 +975,39 @@ async function loadOptionalAssets() {
 function setupRenderer() {
   renderer = new THREE.WebGLRenderer({canvas:$('game-canvas'),antialias:true,powerPreference:'high-performance',stencil:false});
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5)); renderer.setSize(innerWidth,innerHeight,false);
-  renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.84;
-  scene = new THREE.Scene(); scene.background=new THREE.Color(0x030406); scene.fog=new THREE.FogExp2(0x080a0d,.0175);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25)); renderer.setSize(innerWidth,innerHeight,false);
+  renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.NoToneMapping; renderer.toneMappingExposure=.84;
+  scene = new THREE.Scene(); scene.background=new THREE.Color(0x030406); scene.fog=new THREE.FogExp2(0x080a0d,.021);
   camera = new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.05,90); camera.position.set(0,1.45,0); scene.add(camera);
   controls = new PointerLockControls(camera,document.body); controls.pointerSpeed=.78; controls.minPolarAngle=.2; controls.maxPolarAngle=Math.PI-.2;
   controls.addEventListener('unlock',()=>{if(state==='playing')pauseRun();});
   camera.add(new THREE.AudioListener());
-  scene.add(new THREE.HemisphereLight(0x5d6b78,0x080607,.42),new THREE.AmbientLight(0x4e515c,.12));
-  flashlight = new THREE.SpotLight(0xe4efff,62,23,Math.PI/7.2,.42,1.5);
-  flashlight.castShadow = true; flashlight.shadow.mapSize.set(1024,1024); flashlight.shadow.camera.near=.2; flashlight.shadow.camera.far=24; flashlight.shadow.bias=-.00012;
+  scene.add(new THREE.HemisphereLight(0x788b98,0x17100e,.56),new THREE.AmbientLight(0x4e515c,.075));
+  // Low-energy local bounce fill improves indirect readability; this is not ray-traced GI.
+  const bounce = new THREE.PointLight(0x657985,.16,13,2); bounce.position.set(0,2.65,0); scene.add(bounce);
+  flashlight = new THREE.SpotLight(0xe4efff,78,25,Math.PI/7.2,.48,1.35);
+  flashlight.castShadow = true; flashlight.shadow.mapSize.set(1024,1024); flashlight.shadow.camera.near=.15; flashlight.shadow.camera.far=26; flashlight.shadow.bias=-.00008; flashlight.shadow.normalBias=.025;
   flashlight.position.set(0,-.04,.05); flashlightTarget=new THREE.Object3D(); flashlightTarget.position.set(0,-.03,-1);
   camera.add(flashlight,flashlightTarget); flashlight.target=flashlightTarget;
-  // CSS film grain/vignette preserve atmosphere without an expensive full-screen GPU pipeline.
-  // Keep postprocessing available for future quality tiers; direct rendering is the safe baseline.
+  // Lightweight camera-attached scattering volume makes the flashlight beam visible in hospital haze.
+  const beamMaterial = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+    uniforms:{ beamColor:{value:new THREE.Color(0x9fb8c9)}, beamOpacity:{value:.075} },
+    vertexShader:'varying vec2 vUv; varying float vDepth; void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vDepth=-mv.z;gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform vec3 beamColor; uniform float beamOpacity; varying vec2 vUv; varying float vDepth; void main(){float edge=smoothstep(0.0,0.32,vUv.x)*smoothstep(0.0,0.32,1.0-vUv.x);float fade=smoothstep(0.0,0.12,vUv.y)*(1.0-smoothstep(0.78,1.0,vUv.y));float depthFade=1.0-smoothstep(2.0,9.0,vDepth);float a=edge*fade*depthFade*beamOpacity;if(a<0.002)discard;gl_FragColor=vec4(beamColor,a);}'
+  });
+  flashlightVolume = new THREE.Mesh(new THREE.CylinderGeometry(.08,.72,7.2,24,1,true),beamMaterial);
+  flashlightVolume.rotation.x=Math.PI/2; flashlightVolume.position.set(0,0,-3.7); camera.add(flashlightVolume);
+  // Retain the existing CSS grain/vignette and add depth-aware SSAO plus explicit ACES output.
+  composer = new EffectComposer(renderer,{multisampling:0,frameBufferType:THREE.HalfFloatType});
+  composer.addPass(new RenderPass(scene,camera));
+  normalPass = new NormalPass(scene,camera);
+  ssaoEffect = new SSAOEffect(camera,normalPass.texture,{blendFunction:BlendFunction.MULTIPLY,samples:8,rings:3,radius:.16,intensity:1.15,bias:.025,resolutionScale:.5,luminanceInfluence:.72});
+  composer.addPass(new EffectPass(camera,ssaoEffect));
+  toneMappingEffect = new ToneMappingEffect({mode:ToneMappingMode.ACES_FILMIC});
+  composer.addPass(new EffectPass(camera,toneMappingEffect));
+  composer.setSize(innerWidth,innerHeight);
+  window.addEventListener('resize',onResize);
   window.addEventListener('resize',onResize);
 }
 function onResize(){if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);composer?.setSize(innerWidth,innerHeight);}
