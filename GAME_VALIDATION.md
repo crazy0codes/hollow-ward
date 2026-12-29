@@ -2,41 +2,49 @@
 
 ## Current scope
 
-Hollow Ward is a browser-based first-person horror prototype using Three.js, Rapier, Yuka, and Vite. The current source replaces the key hunt with three echo relays and a central inversion receiver. It attempts to load the user-supplied Backrooms environment, deer hunter, secondary apparition, and modular-house finale, with a procedural level fallback if the environment asset is missing.
+Hollow Ward is a browser-based first-person horror prototype using Three.js, Rapier, Yuka and Vite. The active feature branch replaces the legacy Backrooms scene with a locally generated St. Agnes hospital. The level has six named zones: Main Reception, Ward A, Ward B, Surgery, B2 Service Access and the ECHO Research Laboratory.
 
-## Implemented source changes
+## Implemented in the hospital branch
 
-- Replaced key collection with three interactive signal relays. Activating a relay changes its light state and raises threat; activating all three makes the hunter more aggressive.
-- Added an ECHO inversion receiver. It rejects partial activation and triggers a short finale when all three relays are active.
-- Added a loader for psx_-_backroom.glb and creates Rapier triangle-mesh colliders from its meshes.
-- Added a loader for modular_kit_horror_house_104_pieces.glb and attempts to play its Front door open animation during the finale.
-- Added a loader for the_human_deer.glb as the preferred hunter and Meshy_AI_Character_output.glb as a separate procedural-lunge apparition.
-- Updated title UI, interaction labels, story bible, README, level-check goals, and asset placement instructions.
-- Retained the prior procedural level and hunter as fallbacks.
+- The old Backrooms environment loader is bypassed for the playable scene.
+- Procedural plaster and tiled-floor textures add stains, scuffs, grout and surface variation.
+- The hospital scene includes patient beds, privacy curtains, a nurses' station, ward signage, wall rails, operating-theatre trolley and surgical light, an ECHO research bench and three hiding lockers.
+- Three Echo Relays and the ECHO Inversion Receiver remain the main objective loop.
+- The Attendant state machine, apparition lunge, flashlight, battery, pause/restart and optional false-home finale remain in the project.
+- The title screen, story bible and README now identify St. Agnes as the setting.
+- Four interactive hinged fire doors have open/close state and Rapier collision; the browser smoke test checks their toggle.
+- The browser smoke test asserts the hospital is active, exercises all three hiding lockers, tests fire-door toggles, and verifies relay/receiver progression.
 
-## Verification status
+## Validation status
 
-The latest previously completed green browser movement test is [GitHub Actions run 40085061728](https://github.com/crazy0codes/hollow-ward/actions/runs/40085061728). It verified forward/right movement in Chromium on an earlier source revision. The Backrooms/relay changes have their own workflow run at [GitHub Actions](https://github.com/crazy0codes/hollow-ward/actions); check the latest commit's run before treating this revision as validated.
+The feature branch has not yet produced a confirmed passing GitHub Actions run. The container used for this work could not resolve GitHub to clone the repository, so local npm/Chromium execution was unavailable. Do not treat the branch as release-validated until GitHub Actions completes and a human playthrough confirms the scene.
 
-The following are not yet verified end-to-end:
-- Scale and alignment of the imported Backrooms environment in the running browser.
-- Walkable/collidable relay locations within that real layout.
-- Hunter route-finding around the Backrooms walls; its current path graph is still based on the former grid and needs refinement against the imported layout.
-- Whether the modular house loads at an appropriate scale/framing and its door animation is visible to the player.
-- All start/pause/restart and terminal-state paths after the new finale.
-- The live Netlify deployment's current commit and custom-model availability.
+Run these checks in CI or locally:
 
-## Binary asset installation
+1. `npm install`
+2. `npm run check`
+3. `npm run build`
+4. `npm run test:browser`
 
-The four uploaded GLBs are packaged in the downloadable asset bundle from this conversation. They are not yet committed to the remote Git tree, because the available GitHub file-editing actions can change text files but cannot transmit these local binary files directly. Extract the four GLBs into public/assets/ and commit them:
+Then manually verify:
+- Main Reception to Ward A/Ward B traversal.
+- Surgery and B2 access are reachable and do not trap the player.
+- All three relays can be activated from normal play.
+- All three lockers can be entered and exited safely.
+- The Attendant navigates around props and cannot pass through closed walls.
+- The ECHO receiver rejects partial activation and starts the finale after all relays.
+- The house model and door animation are framed correctly when the optional model is installed.
+- Pause, resume, restart, death and finale paths work.
 
-- public/assets/psx_-_backroom.glb
-- public/assets/modular_kit_horror_house_104_pieces.glb
-- public/assets/the_human_deer.glb
-- public/assets/Meshy_AI_Character_output.glb
+## Optional binary assets
 
-Then run npm install, npm run check, npm run build, and npm run test:browser. Play the level and verify collisions, relay positions, pursuit behaviour, and the house-door finale. Only after that should the uploaded models be considered integrated into the live deployment.
+The hospital environment is generated from source and does not require a Backrooms GLB. Optional custom models may be placed in `public/assets/`:
+- `modular_kit_horror_house_104_pieces.glb` — false-home finale.
+- `the_human_deer.glb` — preferred hunter.
+- `Meshy_AI_Character_output.glb` — secondary apparition / alternate hunter.
+
+The asset setup script fetches the pinned CC0 RobotExpressive fallback and optional floor tile. The game should remain playable if the custom models are absent.
 
 ## Release verdict
 
-**Source updated; gameplay and asset integration are still in validation.** Do not describe this as the completed multi-chapter game: the full conspiracy story, recorded voice acting, authored environmental scare sequences, branching endings, and end-to-end playthrough are not finished.
+**Hospital conversion implemented in the feature branch; automated and manual validation remain pending.** This is not yet a finished multi-chapter horror game. Recorded voice acting, authored environmental scare sequences, branching endings and a complete end-to-end playthrough remain future work.

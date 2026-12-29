@@ -1,6 +1,6 @@
 # Hollow Ward
 
-A first-person browser horror prototype moving beyond key hunting. The current gameplay loop asks players to synchronize three echo relays inside an impossible Backrooms environment. Each relay makes the hostile entity more certain of the player's location. The final receiver inverts the signal and triggers a false-home reveal.
+A first-person browser horror prototype set inside St. Agnes, a decaying hospital abandoned after the ECHO Project. Explore six connected hospital zones, synchronize three Echo Relays, evade the Attendant, and reach the inversion receiver before the hospital learns your voice.
 
 ## Run locally
 
@@ -9,7 +9,7 @@ Requires Node.js 20.19+ or 22.12+ and npm.
     npm install
     npm run dev
 
-Open the Vite URL (normally http://localhost:5173). The dev server and production build attempt to fetch the pinned CC0 fallback model. Optional user-supplied GLBs should be copied into public/assets/ as described below.
+Open the Vite URL (normally http://localhost:5173). The dev server and production build attempt to fetch the pinned CC0 fallback hunter and a floor-tile prop. Optional user-supplied GLBs should be copied into public/assets/ as described below.
 
 Useful checks: npm run check, npm run build, npm run preview, and npm run test:browser.
 
@@ -26,34 +26,32 @@ Useful checks: npm run check, npm run build, npm run preview, and npm run test:b
 
 ## Current gameplay loop
 
-Explore the space and find three Echo Relays. Synchronizing a relay changes its lights, raises threat, and updates the anomaly's awareness. After all three relays are live, the hunter becomes aggressive. Return to the ECHO Inversion Receiver and interact with it. The receiver triggers a short finale in which the modular house's front-door animation is intended to play. The final message reveals that Subject 09 has been copied and that the entity knows the player's home.
+Explore the connected hospital zones: Main Reception, Ward A, Ward B, Surgery, the B2 service access, and the ECHO Research Laboratory. Find three Echo Relays. Synchronizing a relay changes its lights, raises threat, and updates the anomaly's awareness. After all three relays are live, the hunter becomes aggressive. Return to the ECHO Inversion Receiver and interact with it. The receiver triggers a short finale in which the modular house's front-door animation is intended to play. The final message reveals that Subject 09 has been copied and that the entity knows the player's home.
 
 No keys are required. Progress is made by interacting with the environment and escalating the entity, not by collecting items and opening a door.
 
-## User-supplied 3D assets
+## Optional 3D assets
 
-The source checks for these exact filenames:
+The hospital environment is generated locally from reusable Three.js geometry and procedural worn-plaster / tiled-floor textures. It no longer depends on the old Backrooms GLB.
 
-- public/assets/psx_-_backroom.glb — preferred main environment.
-- public/assets/modular_kit_horror_house_104_pieces.glb — optional false-home finale; includes a Front door open animation.
-- public/assets/the_human_deer.glb — preferred hunter; includes an embedded 6.25-second animation clip.
-- public/assets/Meshy_AI_Character_output.glb — secondary apparition; no embedded animation, so the lunge is procedural.
+Optional models:
+- `public/assets/modular_kit_horror_house_104_pieces.glb` — false-home finale; expected to include a Front door open animation.
+- `public/assets/the_human_deer.glb` — preferred Attendant model.
+- `public/assets/Meshy_AI_Character_output.glb` — secondary apparition and alternate hunter.
+- `public/assets/RobotExpressive.glb` — CC0 fallback hunter fetched by the asset setup script.
+- `public/assets/corridor-floor-tile.glb` — optional CC0 floor dressing.
 
-If the Backrooms model is absent, the game falls back to the existing procedural level. If the deer model is missing, it tries the Meshy model, the CC0 RobotExpressive fallback, and then a procedural hunter. The house model is optional for the finale.
-
-Important: the uploaded binary models are not yet committed to this GitHub repository. The available GitHub file-editing route can update source text but cannot transfer the local binary files directly. Download the asset bundle from this conversation, extract all four GLBs into public/assets/, commit them to main, and let Netlify rebuild. Until then the live site cannot display these custom GLBs.
+Four interactive hinged fire doors separate the main hospital thresholds. Players can open or close them with E; closed doors use Rapier collision. The game must remain playable without user-supplied models; the procedural hospital and fallback hunter are used when optional assets are absent.
 
 ## Architecture
 
 - Three.js — level scene, first-person controls, GLB loading and animation, fog, lighting and Web Audio.
-- Rapier — player movement/collision and imported Backrooms mesh collision.
-- Yuka — hunter path-search prototype over the authored walkable grid.
+- Rapier — player movement and collision against the authored hospital geometry.
+- Yuka — hunter path-search over the hospital's authored walkable grid.
 - Vite — development server and production build.
 
 ## Validation
 
-The deterministic Chromium movement smoke test passed on GitHub Actions run 40085061728: https://github.com/crazy0codes/hollow-ward/actions/runs/40085061728. The Backrooms/relay changes trigger new checks; check https://github.com/crazy0codes/hollow-ward/actions for their latest status.
-
-Still needs hands-on playtesting: real scale/alignment of the imported environment, relay interaction locations, hunter movement through the imported maze, house animation framing, pause/restart, and the full finale. The binaries must be committed before their loading can be verified on Netlify.
+Run `npm run check`, `npm run build`, and `npm run test:browser`. The feature branch smoke test checks the hospital scene, player movement, hunter movement and hiding interaction. The hospital conversion has not yet received a confirmed passing CI run or a full manual playthrough; see GAME_VALIDATION.md before treating it as release-ready.
 
 The full multi-chapter story remains a design direction, not completed gameplay. See GAME_SCRIPT.md and GAME_VALIDATION.md.

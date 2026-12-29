@@ -45,6 +45,12 @@ try {
   await page.bringToFront();
   await page.locator('#start-button').click();
   await page.waitForFunction(() => window.__HOLLOW_WARD__?.state === 'playing', null, { timeout: 5000 });
+  const scareBefore = await page.evaluate(() => window.__HOLLOW_WARD__.hospitalEventCount);
+  const scareTriggered = await page.evaluate(() => window.__HOLLOW_WARD__.triggerHospitalEventForTest());
+  const scareAfter = await page.evaluate(() => window.__HOLLOW_WARD__.hospitalEventCount);
+  if (!scareTriggered || scareAfter !== scareBefore + 1) throw new Error('Timed hospital scare event did not trigger.');
+  const investigation = await page.evaluate(() => window.__HOLLOW_WARD__.emitNoiseForTest(5));
+  if (!investigation.ok || investigation.mode !== 'SEARCH') throw new Error('Hunter did not investigate a loud sound: ' + JSON.stringify(investigation));
   // Some headless Chromium builds deny pointer lock despite rendering the page.
   // Verify the real keyboard event, then deterministically step the same controller.
   const before = await page.evaluate(() => window.__HOLLOW_WARD__.playerPosition);
@@ -73,9 +79,14 @@ try {
   }
   const levelInfo = await page.evaluate(() => ({
     backroomLoaded: window.__HOLLOW_WARD__.backroomLoaded,
+    environment: window.__HOLLOW_WARD__.environment,
     navigationNodes: window.__HOLLOW_WARD__.navigationNodeCount,
     hidingSpots: window.__HOLLOW_WARD__.hidingSpotCount,
   }));
+  if (levelInfo.environment !== 'st-agnes-hospital' || levelInfo.backroomLoaded) {
+    throw new Error('Expected the St. Agnes hospital scene, not the legacy Backrooms: ' + JSON.stringify(levelInfo));
+  }
+  if (levelInfo.hidingSpots !== 3) throw new Error('Expected three hospital hiding lockers: ' + JSON.stringify(levelInfo));
   if (levelInfo.backroomLoaded && levelInfo.navigationNodes < 50) {
     throw new Error('Imported Backrooms navigation graph is too small: ' + JSON.stringify(levelInfo));
   }
@@ -98,31 +109,56 @@ try {
     throw new Error('Hunter did not move during chase: ' + JSON.stringify({chaseStart,hunterBefore,hunterAfter,hunterTravel}));
   }
 
-  const hidePosition = await page.evaluate(() => window.__HOLLOW_WARD__.prepareHideTest());
-  if (levelInfo.backroomLoaded && !hidePosition) throw new Error('Could not approach a hiding locker.');
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
-  const hiddenBefore = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
-  if (levelInfo.backroomLoaded && !hiddenBefore.hidden) throw new Error('E did not enter the hiding locker.');
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
-  await page.evaluate(() => window.__HOLLOW_WARD__.stepForTest(24));
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true })));
-  const hiddenAfter = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
-  const hiddenDrift = Math.hypot(hiddenAfter.pos.x - hiddenBefore.pos.x, hiddenAfter.pos.z - hiddenBefore.pos.z);
-  if (levelInfo.backroomLoaded && (!hiddenAfter.hidden || hiddenDrift > 0.08)) {
-    throw new Error('Hiding did not keep the player still and hidden: ' + JSON.stringify({hiddenBefore,hiddenAfter,hiddenDrift}));
+  for (let lockerIndex = 0; lockerIndex < 3; lockerIndex++) {
+    const hidePosition = await page.evaluate(index => window.__HOLLOW_WARD__.prepareHideTest(index), lockerIndex);
+    if (!hidePosition) throw new Error('Could not approach hospital hiding locker ' + lockerIndex + '.');
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
+    const hiddenBefore = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
+    if (!hiddenBefore.hidden) throw new Error('E did not enter hospital hiding locker ' + lockerIndex + '.');
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
+    await page.evaluate(() => window.__HOLLOW_WARD__.stepForTest(24));
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true })));
+    const hiddenAfter = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
+    const hiddenDrift = Math.hypot(hiddenAfter.pos.x - hiddenBefore.pos.x, hiddenAfter.pos.z - hiddenBefore.pos.z);
+    if (!hiddenAfter.hidden || hiddenDrift > 0.08) {
+      throw new Error('Hiding locker ' + lockerIndex + ' did not keep the player still: ' + JSON.stringify({hiddenBefore,hiddenAfter,hiddenDrift}));
+    }
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
+    const hideExit = await page.evaluate(() => ({hidden:window.__HOLLOW_WARD__.hidden, state:window.__HOLLOW_WARD__.state}));
+    if (hideExit.hidden || hideExit.state !== 'playing') {
+      throw new Error('E did not let the player leave hiding locker ' + lockerIndex + ': ' + JSON.stringify(hideExit));
+    }
   }
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
-  const hideExit = await page.evaluate(() => ({hidden:window.__HOLLOW_WARD__.hidden, state:window.__HOLLOW_WARD__.state}));
-  if (levelInfo.backroomLoaded && (hideExit.hidden || hideExit.state !== 'playing')) {
-    throw new Error('E did not let the player leave the hiding locker: ' + JSON.stringify(hideExit));
+
+  const doors = await page.evaluate(() => ({count:window.__HOLLOW_WARD__.hospitalDoorCount,states:window.__HOLLOW_WARD__.hospitalDoorStates}));
+  if (doors.count !== 4 || doors.states.some(open => !open)) throw new Error('Expected four open hospital fire doors: ' + JSON.stringify(doors));
+  const doorClosed = await page.evaluate(() => window.__HOLLOW_WARD__.toggleHospitalDoorForTest(0));
+  if (doorClosed !== false) throw new Error('Hospital fire door did not close.');
+  const doorOpened = await page.evaluate(() => window.__HOLLOW_WARD__.toggleHospitalDoorForTest(0));
+  if (doorOpened !== true) throw new Error('Hospital fire door did not reopen.');
+
+  const partialReceiver = await page.evaluate(() => window.__HOLLOW_WARD__.activateReceiverForTest());
+  if (partialReceiver) throw new Error('The ECHO receiver accepted an incomplete signal.');
+  for (let i = 0; i < 3; i++) {
+    const activated = await page.evaluate(index => window.__HOLLOW_WARD__.activateRelayForTest(index), i);
+    if (!activated) throw new Error('Echo relay ' + i + ' did not activate.');
   }
+  const relayCount = await page.evaluate(() => window.__HOLLOW_WARD__.relayCount);
+  if (relayCount !== 3) throw new Error('Expected all three Echo Relays to synchronize: ' + relayCount);
+  const finaleStarted = await page.evaluate(() => window.__HOLLOW_WARD__.activateReceiverForTest());
+  if (!finaleStarted) throw new Error('The ECHO receiver did not start the finale after all relays activated.');
+
   if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join('\n'));
 
-  console.log('BROWSER MOVEMENT + HUNTER + HIDING PASS');
-  console.log('Navigation nodes: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
+  console.log('BROWSER MOVEMENT + HUNTER + INVESTIGATION + HIDING + DOORS + OBJECTIVE + ATMOSPHERE PASS');
+  console.log('Environment: ' + levelInfo.environment + '; walkable cells: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
   console.log('Hunter chase: ' + hunterTravel.toFixed(2) + ' units in 0.4 simulated seconds');
+  console.log('Hospital doors: 4 present; close/open collision toggle passed.');
+  console.log('Hunter investigation: loud player noise triggered SEARCH mode.');
+  console.log('Atmosphere: timed PA / call-bell scare event triggered.');
+  console.log('Echo objective: 3 relays synchronized; receiver gate and finale passed.');
 
   console.log('BROWSER MOVEMENT PASS');
   console.log('Forward movement: ' + forwardDistance.toFixed(2) + ' units in 1.2s');
