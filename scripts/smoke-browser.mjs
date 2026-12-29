@@ -103,25 +103,27 @@ try {
     throw new Error('Hunter did not move during chase: ' + JSON.stringify({chaseStart,hunterBefore,hunterAfter,hunterTravel}));
   }
 
-  const hidePosition = await page.evaluate(() => window.__HOLLOW_WARD__.prepareHideTest());
-  if (!hidePosition) throw new Error('Could not approach a hospital hiding locker.');
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
-  const hiddenBefore = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
-  if (!hiddenBefore.hidden) throw new Error('E did not enter the hospital hiding locker.');
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
-  await page.evaluate(() => window.__HOLLOW_WARD__.stepForTest(24));
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true })));
-  const hiddenAfter = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
-  const hiddenDrift = Math.hypot(hiddenAfter.pos.x - hiddenBefore.pos.x, hiddenAfter.pos.z - hiddenBefore.pos.z);
-  if (!hiddenAfter.hidden || hiddenDrift > 0.08) {
-    throw new Error('Hiding did not keep the player still and hidden: ' + JSON.stringify({hiddenBefore,hiddenAfter,hiddenDrift}));
-  }
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
-  const hideExit = await page.evaluate(() => ({hidden:window.__HOLLOW_WARD__.hidden, state:window.__HOLLOW_WARD__.state}));
-  if (hideExit.hidden || hideExit.state !== 'playing') {
-    throw new Error('E did not let the player leave the hiding locker: ' + JSON.stringify(hideExit));
+  for (let lockerIndex = 0; lockerIndex < 3; lockerIndex++) {
+    const hidePosition = await page.evaluate(index => window.__HOLLOW_WARD__.prepareHideTest(index), lockerIndex);
+    if (!hidePosition) throw new Error('Could not approach hospital hiding locker ' + lockerIndex + '.');
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
+    const hiddenBefore = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
+    if (!hiddenBefore.hidden) throw new Error('E did not enter hospital hiding locker ' + lockerIndex + '.');
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
+    await page.evaluate(() => window.__HOLLOW_WARD__.stepForTest(24));
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true })));
+    const hiddenAfter = await page.evaluate(() => ({ hidden: window.__HOLLOW_WARD__.hidden, pos: window.__HOLLOW_WARD__.playerPosition }));
+    const hiddenDrift = Math.hypot(hiddenAfter.pos.x - hiddenBefore.pos.x, hiddenAfter.pos.z - hiddenBefore.pos.z);
+    if (!hiddenAfter.hidden || hiddenDrift > 0.08) {
+      throw new Error('Hiding locker ' + lockerIndex + ' did not keep the player still: ' + JSON.stringify({hiddenBefore,hiddenAfter,hiddenDrift}));
+    }
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })));
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })));
+    const hideExit = await page.evaluate(() => ({hidden:window.__HOLLOW_WARD__.hidden, state:window.__HOLLOW_WARD__.state}));
+    if (hideExit.hidden || hideExit.state !== 'playing') {
+      throw new Error('E did not let the player leave hiding locker ' + lockerIndex + ': ' + JSON.stringify(hideExit));
+    }
   }
 
   const partialReceiver = await page.evaluate(() => window.__HOLLOW_WARD__.activateReceiverForTest());
