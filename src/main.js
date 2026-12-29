@@ -982,18 +982,12 @@ function updateDoor(dt) {
 async function initialise() {
   $('loading-screen').classList.remove('hidden');
   setupRenderer();await RAPIER.init();setupPhysics();
-  backroomLoaded=await loadBackroomEnvironment();
-  if(backroomLoaded){
-    // Find locker sites with a cheap local clearance probe, then build the heavy navigation graph once.
-    buildHidingSpots();
-    navGraph=buildNavigationGraph();
-    playerSpawn=nearestNavigationPoint(new THREE.Vector3(0,0,6));
-    enemySpawn=nearestNavigationPoint(cellPos(2,8),[playerSpawn],10);
-    drawBackroomLighting();
-  }else{
-    navGraph=buildNavigationGraph();
-    playerSpawn=cellPos(9,5);enemySpawn=cellPos(2,8);drawHospital();
-  }
+  // Canonical setting: St. Agnes Hospital. The legacy Backrooms loader is intentionally bypassed.
+  backroomLoaded=false;
+  navGraph=buildNavigationGraph();
+  playerSpawn=cellPos(9,5); enemySpawn=cellPos(2,8);
+  drawHospital();
+  buildHidingSpots();
   buildSignalStations();buildReceiverConsole();
   await loadOptionalAssets();
   $('loading-screen').classList.add('hidden');
