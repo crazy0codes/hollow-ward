@@ -79,6 +79,7 @@ let apparitionGroup, apparitionModel, apparitionActive = false, apparitionClock 
 let signalStations = [], hidingSpots = [], hospitalDoors = [], interactive = [], wallVisuals = [], lamps = [], nearestInteractable = null, wallParts = [], trimParts = [];
 let isPlayerHidden = false, currentHideSpot = null, restoreFlashlightAfterHide = false;
 let state = 'menu', elapsed = 0, messageTimer = 0, threat = 0, verticalSpeed = 0, bob = 0, footstep = 0, initializationError = null, frameCount = 0, gameReady = false;
+let nextHospitalEvent = 38, hospitalEventCount = 0, hospitalEventCooldown = 0;
 let lastDesired = { x: 0, y: 0, z: 0 }, lastActual = { x: 0, y: 0, z: 0 };
 let enemyMode = 'LURK', enemyPath = [], enemyPathIndex = 0, patrolTarget = null, pathClock = 0, searchClock = 0;
 let lastKnown = new THREE.Vector3(), audioContext, masterGain, audioReady = false, heartbeatClock = 0;
@@ -866,7 +867,7 @@ function updateHud() {
 }
 function startRun() {
   if(!world||!controls)return;
-  state='playing';elapsed=0;battery=100;flashlightOn=true;flashlight.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
+  state='playing';elapsed=0;nextHospitalEvent=38;hospitalEventCount=0;hospitalEventCooldown=0;battery=100;flashlightOn=true;flashlight.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
   if(apparitionGroup)apparitionGroup.visible=false;
   if(houseGroup){scene.remove(houseGroup);houseGroup=null;houseMixer=null;}
   for(const door of hospitalDoors)setHospitalDoorState(door,true);
@@ -1094,6 +1095,32 @@ function updateSignalStationMotion() {
 function flicker(dt) {
   for(const lamp of lamps){lamp.clock+=dt;const broken=Math.sin(lamp.clock*2.7)>.94||Math.sin(lamp.clock*1.4)<-.97;lamp.light.intensity=broken?.08:lamp.base*(.82+Math.sin(lamp.clock*1.8)*.12);lamp.tube.material.emissiveIntensity=broken?.06:.55+lamp.base*.45;}
 }
+function triggerHospitalEvent(force = false) {
+  if(state!=='playing'||finaleActive||enemyMode==='CHASE'||hospitalEventCooldown>0)return false;
+  hospitalEventCount++;
+  hospitalEventCooldown=18;
+  const events=[
+    {message:'NURSE STATION: PLEASE RETURN TO YOUR ROOM.',sound:'sting'},
+    {message:'A trolley wheel turns somewhere behind you.',sound:'door'},
+    {message:'The PA clicks on. No voice follows.',sound:'click'},
+    {message:'A patient call bell rings twice. Then stops.',sound:'heartbeat'},
+  ];
+  const event=events[(hospitalEventCount-1)%events.length];
+  showMessage(event.message,3.2);
+  cue(event.sound,event.sound==='sting'?.16:.1);
+  // Brief local power fluctuation, never a permanent lighting change.
+  for(const lamp of lamps){
+    lamp.light.intensity=Math.max(.04,lamp.base*.12);
+    lamp.tube.material.emissiveIntensity=.08;
+  }
+  nextHospitalEvent=elapsed+(force?0:42+Math.random()*24);
+  return true;
+}
+function updateHospitalEvents(dt) {
+  if(state!=='playing'||finaleActive)return;
+  hospitalEventCooldown=Math.max(0,hospitalEventCooldown-dt);
+  if(elapsed>=nextHospitalEvent&&enemyMode!=='CHASE')triggerHospitalEvent();
+}
 function beginFinale() {
   if(finaleActive||state!=='playing')return;
   finaleActive=true;finaleClock=0;
@@ -1164,6 +1191,8 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
     get backroomLoaded() { return backroomLoaded; },
     get environment() { return 'st-agnes-hospital'; },
     get finaleActive() { return finaleActive; },
+    get hospitalEventCount() { return hospitalEventCount; },
+    triggerHospitalEventForTest() { return triggerHospitalEvent(true); },
     get relayCount() { return signalStations.filter(item=>item.userData.activated).length; },
     get hospitalDoorCount() { return hospitalDoors.length; },
     get hospitalDoorStates() { return hospitalDoors.map(door=>door.open); },
@@ -1198,7 +1227,7 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
 }
 function animate() {
   requestAnimationFrame(animate);frameCount++;const dt=Math.min(clock.getDelta(),.1);
-  if(state==='playing'){elapsed+=dt;if(!finaleActive)handleInput(dt);world.timestep=dt;world.step();if(!finaleActive)updateEnemy(dt);updateApparition(dt);updateSignalStationMotion();flicker(dt);updateDoor(dt);if(audioReady&&audioContext?.state==='suspended')audioContext.resume().catch(()=>{});}
+  if(state==='playing'){elapsed+=dt;updateHospitalEvents(dt);if(!finaleActive)handleInput(dt);world.timestep=dt;world.step();if(!finaleActive)updateEnemy(dt);updateApparition(dt);updateSignalStationMotion();flicker(dt);updateDoor(dt);if(audioReady&&audioContext?.state==='suspended')audioContext.resume().catch(()=>{});}
   if(composer)composer.render(dt);else if(renderer&&scene&&camera)renderer.render(scene,camera);
 }
 animate();
