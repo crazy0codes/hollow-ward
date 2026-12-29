@@ -31,7 +31,7 @@ const M = {
   ceiling: mat(0x17191d, 0.96), trim: mat(0x68645d, 0.76, 0.14), metal: mat(0x4a5054, 0.55, 0.6),
   mattress: mat(0x77766e, 0.95), sheet: mat(0x96958a, 0.98), dark: mat(0x111216, 0.93),
   rust: mat(0x55272b, 0.9), key: new THREE.MeshStandardMaterial({ color: 0xcba34d, roughness: 0.28, metalness: 0.74, emissive: 0x4a2905, emissiveIntensity: 0.5 }),
-  paper: mat(0xcac3ae, 1),
+  paper: mat(0xcac3ae, 1), glass: new THREE.MeshStandardMaterial({color:0x263538,roughness:.2,metalness:.25,transparent:true,opacity:.42}),
 
 };
 function makeGrimeTexture(kind) {
