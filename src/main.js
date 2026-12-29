@@ -1001,7 +1001,8 @@ function setupRenderer() {
   // Retain the existing CSS grain/vignette and add depth-aware SSAO plus explicit ACES output.
   composer = new EffectComposer(renderer,{multisampling:0,frameBufferType:THREE.HalfFloatType});
   composer.addPass(new RenderPass(scene,camera));
-  normalPass = new NormalPass(scene,camera);
+  normalPass = new NormalPass(scene,camera,{resolutionScale:.5});
+  composer.addPass(normalPass);
   ssaoEffect = new SSAOEffect(camera,normalPass.texture,{blendFunction:BlendFunction.MULTIPLY,samples:8,rings:3,radius:.16,intensity:1.15,bias:.025,resolutionScale:.5,luminanceInfluence:.72});
   composer.addPass(new EffectPass(camera,ssaoEffect));
   toneMappingEffect = new ToneMappingEffect({mode:ToneMappingMode.ACES_FILMIC});
