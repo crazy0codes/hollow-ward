@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Hollow Ward is a browser-based first-person horror prototype using Three.js, Rapier, Yuka, and Vite. The current source replaces the key hunt with three echo relays and a central inversion receiver. It attempts to load the user-supplied Backrooms environment, deer hunter, secondary apparition, and modular-house finale, with a procedural level fallback if the environment asset is missing.
+Hollow Ward is a browser-based first-person horror prototype using Three.js, Rapier, Yuka, and Vite. The current source uses a procedural St. Agnes hospital environment with three echo relays, three hiding lockers and a central inversion receiver. Optional user-supplied deer hunter, secondary apparition and modular-house models are loaded when present; procedural fallbacks remain available.
 
 ## Implemented source changes
 
@@ -39,4 +39,4 @@ Then run npm install, npm run check, npm run build, and npm run test:browser. Pl
 
 ## Release verdict
 
-**Source updated; gameplay and asset integration are still in validation.** Do not describe this as the completed multi-chapter game: the full conspiracy story, recorded voice acting, authored environmental scare sequences, branching endings, and end-to-end playthrough are not finished.
+**Hospital conversion implemented in the feature branch; browser and full-playthrough validation are still pending.** Do not describe this as the completed multi-chapter game: the full conspiracy story, recorded voice acting, authored environmental scare sequences, branching endings, and end-to-end playthrough are not finished.
