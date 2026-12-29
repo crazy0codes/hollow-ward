@@ -1014,8 +1014,27 @@ function animateEnemyClip(name) {
   if(!enemyMixer)return;const found=Object.keys(enemyClips).find(n=>n.includes(name))||Object.keys(enemyClips).find(n=>n.includes('idle'))||Object.keys(enemyClips)[0];if(!found)return;
   const action=enemyMixer.clipAction(enemyClips[found]);if(enemyMixer._activeAction===action)return;const old=enemyMixer._activeAction;if(old)old.fadeOut(.2);action.reset().fadeIn(.2).play();enemyMixer._activeAction=action;
 }
+function emitHunterNoise(position,strength=1) {
+  if(!position||!enemyGroup||enemyMode==='CHASE')return false;
+  const source=position.clone();source.y=0;
+  const radius=12+Math.min(2.5,strength)*7;
+  if(enemyGroup.position.distanceTo(source)>radius)return false;
+  hunterNoiseTarget.copy(source);
+  hunterNoiseClock=Math.max(hunterNoiseClock,2.8+strength*.8);
+  hunterNoiseStrength=Math.max(hunterNoiseStrength,strength);
+  return true;
+}
 function updateEnemy(dt) {
-  if(!enemyGroup)return;const player=camera.position.clone();player.y=0;const distance=enemyGroup.position.distanceTo(player),sees=canSeePlayer();
+  if(!enemyGroup)return;
+  if(hunterNoiseClock>0){
+    hunterNoiseClock=Math.max(0,hunterNoiseClock-dt);
+    if(enemyMode!=='CHASE'){
+      lastKnown.copy(hunterNoiseTarget);
+      enemyMode='SEARCH';searchClock=0;pathClock=0;
+      hunterNoiseClock=0;
+    }
+  }
+  const player=camera.position.clone();player.y=0;const distance=enemyGroup.position.distanceTo(player),sees=canSeePlayer();
   const facing=flashlightOn&&battery>0&&distance<10&&camera.getWorldDirection(direction)&&direction.dot(enemyGroup.position.clone().sub(camera.position).normalize())>.89;
   if(distance<1.22&&!isPlayerHidden){endRun(false);return;}
   if(!isPlayerHidden&&sees&&(distance<12||(moveKeys.has('ShiftLeft')||moveKeys.has('ShiftRight'))&&distance<17)){if(enemyMode!=='CHASE'){enemyMode='CHASE';cue('sting',.22);showMessage('RUN. IT HAS SEEN YOU.',2.2);}lastKnown.copy(player);searchClock=0;}
