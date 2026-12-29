@@ -147,6 +147,7 @@ function drawHospital() {
 function buildBeds() {
   for (const b of [{ r:1,c:2,rot:0 }, { r:1,c:7,rot:Math.PI/2 }, { r:3,c:5,rot:Math.PI/2 }, { r:8,c:2,rot:0 }]) {
     const p = cellPos(b.r, b.c), g = new THREE.Group(); g.position.copy(p); g.rotation.y = b.rot; scene.add(g);
+    fixedBox(2.42,.92,1.08,new THREE.Vector3(p.x,.53,p.z),b.rot,'patient-bed');
     box(2.38,.16,1.08,M.metal,new THREE.Vector3(0,.57,0),g);
     box(2.2,.25,1.0,M.mattress,new THREE.Vector3(0,.77,0),g);
     box(.5,.11,.84,M.sheet,new THREE.Vector3(-.55,.95,0),g);
@@ -159,7 +160,8 @@ function buildBeds() {
   }
 }
 function buildNurseStation() {
-  const p = cellPos(5,5);
+  const p = cellPos(5,3);
+  fixedBox(3.25,1.08,1.1,new THREE.Vector3(p.x,.58,p.z-.65),0,'reception-desk');
   box(3.25,1.08,1.1,M.dark,new THREE.Vector3(p.x,.58,p.z-.65));
   box(3.45,.12,1.2,M.trim,new THREE.Vector3(p.x,1.18,p.z-.65));
   box(2.35,.5,.06,M.metal,new THREE.Vector3(p.x,1.55,p.z-.95));
@@ -194,6 +196,7 @@ function buildHospitalDetails() {
     for(const x of [-1.35,0,1.35]) box(.07,.34,.08,M.trim,new THREE.Vector3(x,.72,-2.42),rail);
   }
   const op=cellPos(3,5), trolley=new THREE.Group(); trolley.position.set(op.x+1.35,0,op.z+.45); scene.add(trolley);
+  fixedBox(1.05,.86,.62,new THREE.Vector3(op.x+1.35,.43,op.z+.45),0,'surgery-trolley');
   box(1.05,.08,.62,M.metal,new THREE.Vector3(0,.78,0),trolley);
   box(.98,.07,.55,M.darkWall,new THREE.Vector3(0,.32,0),trolley);
   for(const x of [-.42,.42]) for(const z of [-.22,.22]) cylinder(.045,.62,M.metal,new THREE.Vector3(x,.34,z),trolley,8);
@@ -202,6 +205,7 @@ function buildHospitalDetails() {
   cylinder(.38,.09,M.metal,new THREE.Vector3(0,0,0),surgicalLamp,16);
   for(let i=0;i<4;i++){const a=i*Math.PI/2;const bulb=new THREE.Mesh(new THREE.CircleGeometry(.09,12),new THREE.MeshBasicMaterial({color:0xb7c5c2}));bulb.position.set(Math.cos(a)*.2,-.055,Math.sin(a)*.2);bulb.rotation.x=-Math.PI/2;surgicalLamp.add(bulb);}
   const lab=cellPos(8,7), bench=new THREE.Group(); bench.position.copy(lab); scene.add(bench);
+  fixedBox(2.1,1.02,.78,new THREE.Vector3(lab.x,.51,lab.z),0,'echo-research-bench');
   box(2.1,.14,.78,M.darkWall,new THREE.Vector3(0,.88,0),bench);
   box(1.98,.08,.72,M.metal,new THREE.Vector3(0,.98,0),bench);
   for(const x of [-.82,.82]) box(.09,.86,.1,M.metal,new THREE.Vector3(x,.43,0),bench);
@@ -220,6 +224,7 @@ function buildHospitalDetails() {
   // Bedside cabinets and monitor stands make the two patient wings read differently.
   for(const [r,c,side] of [[1,2,1],[1,7,-1],[3,5,-1],[8,2,1]]){
     const p=cellPos(r,c),cabinet=new THREE.Group();cabinet.position.set(p.x+side*1.48,0,p.z+.25);scene.add(cabinet);
+    fixedBox(.56,.72,.52,new THREE.Vector3(p.x+side*1.48,.36,p.z+.25),0,'bedside-cabinet');
     box(.56,.68,.52,M.darkWall,new THREE.Vector3(0,.34,0),cabinet);
     box(.6,.055,.56,M.trim,new THREE.Vector3(0,.7,0),cabinet);
     box(.36,.24,.025,M.metal,new THREE.Vector3(0,.43,.27),cabinet);
