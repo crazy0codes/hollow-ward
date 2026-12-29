@@ -1008,7 +1008,6 @@ function setupRenderer() {
   composer.addPass(new EffectPass(camera,toneMappingEffect));
   composer.setSize(innerWidth,innerHeight);
   window.addEventListener('resize',onResize);
-  window.addEventListener('resize',onResize);
 }
 function onResize(){if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);composer?.setSize(innerWidth,innerHeight);}
 function setupPhysics() {
@@ -1062,7 +1061,7 @@ function updateHud() {
 }
 function startRun() {
   if(!world||!controls)return;
-  state='playing';elapsed=0;nextHospitalEvent=38;hospitalEventCount=0;hospitalEventCooldown=0;battery=100;flashlightOn=true;flashlight.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
+  state='playing';elapsed=0;nextHospitalEvent=38;hospitalEventCount=0;hospitalEventCooldown=0;battery=100;flashlightOn=true;flashlight.visible=true;if(flashlightVolume)flashlightVolume.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
   if(apparitionGroup)apparitionGroup.visible=false;
   if(houseGroup){scene.remove(houseGroup);houseGroup=null;houseMixer=null;}
   for(const door of hospitalDoors)setHospitalDoorState(door,true);
@@ -1086,7 +1085,7 @@ function endRun(won) {
   $('end-copy').textContent=won?'The receiver accepts the inversion. The hospital goes silent. Then a front door opens at the end of the sealed ward corridor. The monitor prints: SUBJECT 09 HAS BEEN COPIED. The intercom speaks in your voice, from somewhere behind you: “Welcome home.”':'The Attendant reaches you. The intercom announces: “Subject 09 returned to containment.” A monitor begins beeping beneath the silence.';
   cue(won?'door':'sting',won?.12:.3);
 }
-function toggleFlashlight(){if(state!=='playing')return;if(battery<=.5){flashlightOn=false;flashlight.visible=false;showMessage('The flashlight battery is dead.',1.8);cue('click');return;}flashlightOn=!flashlightOn;flashlight.visible=flashlightOn;cue('click',.08);}
+function toggleFlashlight(){if(state!=='playing')return;if(battery<=.5){flashlightOn=false;flashlight.visible=false;if(flashlightVolume)flashlightVolume.visible=false;showMessage('The flashlight battery is dead.',1.8);cue('click');return;}flashlightOn=!flashlightOn;flashlight.visible=flashlightOn;if(flashlightVolume)flashlightVolume.visible=flashlightOn;cue('click',.08);}
 function interact(target) {
   if(!target)return;
   const data=target.userData||{};
