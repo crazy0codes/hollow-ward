@@ -81,7 +81,7 @@ let isPlayerHidden = false, currentHideSpot = null, restoreFlashlightAfterHide =
 let state = 'menu', elapsed = 0, messageTimer = 0, threat = 0, verticalSpeed = 0, bob = 0, footstep = 0, initializationError = null, frameCount = 0, gameReady = false;
 let nextHospitalEvent = 38, hospitalEventCount = 0, hospitalEventCooldown = 0;
 let lastDesired = { x: 0, y: 0, z: 0 }, lastActual = { x: 0, y: 0, z: 0 };
-let enemyMode = 'LURK', enemyPath = [], enemyPathIndex = 0, patrolTarget = null, pathClock = 0, searchClock = 0;
+let enemyMode = 'LURK', enemyPath = [], enemyPathIndex = 0, patrolTarget = null, pathClock = 0, searchClock = 0;\nlet hunterNoiseTarget = new THREE.Vector3(), hunterNoiseClock = 0, hunterNoiseStrength = 0;
 let lastKnown = new THREE.Vector3(), audioContext, masterGain, audioReady = false, heartbeatClock = 0;
 const moveKeys = new Set(), clock = new THREE.Clock(), raycaster = new THREE.Raycaster(), clearanceRaycaster = new THREE.Raycaster(), navigationRaycaster = new THREE.Raycaster();
 const clearanceDirections = [
@@ -898,7 +898,7 @@ function interact(target) {
   if(data.targetType==='hidingSpot'){if(isPlayerHidden)leaveHideSpot();else enterHideSpot(target);return;}
   if(data.targetType==='door'){
     const door=hospitalDoors[data.doorIndex];
-    if(door){setHospitalDoorState(door,!door.open);showMessage(door.name+(door.open?' opened.':' closed.'),1.8);cue('door',.07);}
+    if(door){setHospitalDoorState(door,!door.open);showMessage(door.name+(door.open?' opened.':' closed.'),1.8);cue('door',.07);emitHunterNoise(camera.position,1.8);}
     return;
   }
   if(data.targetType==='station'){
@@ -953,7 +953,7 @@ function handleInput(dt) {
   lastActual = { x: actual.x, y: actual.y, z: actual.z };
   playerBody.setNextKinematicTranslation({x:current.x+actual.x,y:Math.max(.88,current.y+actual.y),z:current.z+actual.z});
   const moving=move.lengthSq()>.01;
-  if(moving){bob+=dt*(running?13:8);footstep+=dt;if(footstep>(running?.34:.5)){footstep=0;cue('step',running?.11:.06);}if(running&&Math.random()<dt*.12)lastKnown.set(current.x,0,current.z);}
+  if(moving){bob+=dt*(running?13:8);footstep+=dt;if(footstep>(running?.34:.5)){footstep=0;cue('step',running?.11:.06);}if(running&&Math.random()<dt*.12){lastKnown.set(current.x,0,current.z);emitHunterNoise(new THREE.Vector3(current.x,0,current.z),1.15);}}
   else{bob*=.92;footstep=0;}
   const t=playerBody.translation();camera.position.set(t.x,t.y+.57+(moving?Math.sin(bob)*(running?.045:.022):0),t.z);camera.updateMatrixWorld();
   if(flashlightOn&&battery>0){battery=Math.max(0,battery-dt*.105);flashlight.intensity=62*(battery<16?.63+Math.sin(elapsed*17)*.18:1);if(battery<=0){flashlightOn=false;flashlight.visible=false;showMessage('The flashlight sputters out.',2);cue('click',.08);}}
