@@ -126,6 +126,13 @@ try {
     }
   }
 
+  const doors = await page.evaluate(() => ({count:window.__HOLLOW_WARD__.hospitalDoorCount,states:window.__HOLLOW_WARD__.hospitalDoorStates}));
+  if (doors.count !== 4 || doors.states.some(open => !open)) throw new Error('Expected four open hospital fire doors: ' + JSON.stringify(doors));
+  const doorClosed = await page.evaluate(() => window.__HOLLOW_WARD__.toggleHospitalDoorForTest(0));
+  if (doorClosed !== false) throw new Error('Hospital fire door did not close.');
+  const doorOpened = await page.evaluate(() => window.__HOLLOW_WARD__.toggleHospitalDoorForTest(0));
+  if (doorOpened !== true) throw new Error('Hospital fire door did not reopen.');
+
   const partialReceiver = await page.evaluate(() => window.__HOLLOW_WARD__.activateReceiverForTest());
   if (partialReceiver) throw new Error('The ECHO receiver accepted an incomplete signal.');
   for (let i = 0; i < 3; i++) {
@@ -139,9 +146,10 @@ try {
 
   if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join('\n'));
 
-  console.log('BROWSER MOVEMENT + HUNTER + HIDING + OBJECTIVE PASS');
+  console.log('BROWSER MOVEMENT + HUNTER + HIDING + DOORS + OBJECTIVE PASS');
   console.log('Environment: ' + levelInfo.environment + '; walkable cells: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
   console.log('Hunter chase: ' + hunterTravel.toFixed(2) + ' units in 0.4 simulated seconds');
+  console.log('Hospital doors: 4 present; close/open collision toggle passed.');
   console.log('Echo objective: 3 relays synchronized; receiver gate and finale passed.');
 
   console.log('BROWSER MOVEMENT PASS');
