@@ -81,7 +81,8 @@ let isPlayerHidden = false, currentHideSpot = null, restoreFlashlightAfterHide =
 let state = 'menu', elapsed = 0, messageTimer = 0, threat = 0, verticalSpeed = 0, bob = 0, footstep = 0, initializationError = null, frameCount = 0, gameReady = false;
 let nextHospitalEvent = 38, hospitalEventCount = 0, hospitalEventCooldown = 0;
 let lastDesired = { x: 0, y: 0, z: 0 }, lastActual = { x: 0, y: 0, z: 0 };
-let enemyMode = 'LURK', enemyPath = [], enemyPathIndex = 0, patrolTarget = null, pathClock = 0, searchClock = 0;\nlet hunterNoiseTarget = new THREE.Vector3(), hunterNoiseClock = 0, hunterNoiseStrength = 0;
+let enemyMode = 'LURK', enemyPath = [], enemyPathIndex = 0, patrolTarget = null, pathClock = 0, searchClock = 0;
+let hunterNoiseTarget = new THREE.Vector3(), hunterNoiseClock = 0, hunterNoiseStrength = 0;
 let lastKnown = new THREE.Vector3(), audioContext, masterGain, audioReady = false, heartbeatClock = 0;
 const moveKeys = new Set(), clock = new THREE.Clock(), raycaster = new THREE.Raycaster(), clearanceRaycaster = new THREE.Raycaster(), navigationRaycaster = new THREE.Raycaster();
 const clearanceDirections = [
