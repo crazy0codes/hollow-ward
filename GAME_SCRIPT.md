@@ -41,7 +41,7 @@ The player must understand the rules enough to make decisions, but the rules sho
 
 The Attendant is the preferred hunter. The uploaded deer-like model can be used when its asset is installed. It has an embedded animation clip; the game scales the clip speed up while chasing. The hunter uses lurk/patrol, chase, and search states. The second Meshy character is a separate apparition with procedural forward lunge and scale change because it contains no embedded clip.
 
-The hospital is generated locally from authored room geometry, fixed collision boxes and a walkable grid. The grid-based hunter navigation still needs hands-on playtesting around furniture, doorways and hiding lockers.
+The hospital is generated locally from authored room geometry, fixed collision boxes and a walkable grid. Four hinged fire doors divide the patient wings, surgery threshold and ECHO laboratory; the player can open or close them, and closed leaves block passage. The grid-based hunter navigation still needs hands-on playtesting around furniture, doorways and hiding lockers.
 
 ## Final twist
 
