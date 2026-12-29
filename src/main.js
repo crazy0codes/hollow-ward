@@ -1097,6 +1097,8 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
     get environment() { return 'st-agnes-hospital'; },
     get finaleActive() { return finaleActive; },
     get relayCount() { return signalStations.filter(item=>item.userData.activated).length; },
+    activateRelayForTest(index) { const station=signalStations[index];if(!station)return false;interact(station);return station.userData.activated; },
+    activateReceiverForTest() { interact(receiverConsole);return finaleActive; },
     get enemyPosition() { return enemyGroup ? {x:enemyGroup.position.x,y:enemyGroup.position.y,z:enemyGroup.position.z} : null; },
     get enemyMode() { return enemyMode; },
     get hidden() { return isPlayerHidden; },
