@@ -212,12 +212,12 @@ function buildHospitalDoors() {
     const frameMat=M.metal,doorMat=new THREE.MeshStandardMaterial({color:0x343a3b,roughness:.76,metalness:.28});
     for(const side of [-1,1]){
       box(.16,2.72,.2,frameMat,new THREE.Vector3(side*1.28,1.36,0),frame);
-      box(1.28,2.55,.2,M.darkWall,new THREE.Vector3(side*1.91,1.275,0),frame);
+      const panel=box(1.28,2.55,.2,M.darkWall,new THREE.Vector3(side*1.91,1.275,0),frame);wallVisuals.push(panel);
       fixedBox(1.28,2.55,.2,new THREE.Vector3(position.x+side*1.91,1.275,position.z),0,'fire-door-sidewall');
     }
     box(2.72,.18,.2,frameMat,new THREE.Vector3(0,2.66,0),frame);
     const pivot=new THREE.Group();pivot.position.set(-1.19,0,0);frame.add(pivot);
-    box(2.35,2.5,.13,doorMat,new THREE.Vector3(1.175,1.25,0),pivot);
+    const leaf=box(2.35,2.5,.13,doorMat,new THREE.Vector3(1.175,1.25,0),pivot);wallVisuals.push(leaf);
     box(.62,.58,.035,M.glass,new THREE.Vector3(1.18,1.76,.085),pivot);
     box(.48,.035,.045,M.metal,new THREE.Vector3(1.18,1.25,.09),pivot);
     cylinder(.045,.09,M.trim,new THREE.Vector3(2.08,1.22,.1),pivot,8);
