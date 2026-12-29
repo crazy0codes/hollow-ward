@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EffectComposer, EffectPass, RenderPass, BloomEffect, NoiseEffect, VignetteEffect } from 'postprocessing';
+import { EffectComposer, EffectPass, RenderPass, BloomEffect, NoiseEffect, VignetteEffect, NormalPass, SSAOEffect, ToneMappingEffect, ToneMappingMode, BlendFunction } from 'postprocessing';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as YUKA from 'yuka';
 import './styles.css';
@@ -71,7 +71,8 @@ M.wall.map=wallGrime;M.wall.bumpMap=wallData;M.wall.bumpScale=.075;M.wall.roughn
 M.darkWall.map=wallGrime;M.darkWall.bumpMap=wallData;M.darkWall.bumpScale=.045;
 M.floor.map=floorGrime;M.floor.bumpMap=floorData;M.floor.bumpScale=.035;M.floor.roughnessMap=floorData;
 M.ceiling.map=wallGrime;M.ceiling.bumpMap=wallData;M.ceiling.bumpScale=.018;
-let scene, camera, renderer, composer, controls, world, kcc, playerBody, playerCollider, navGraph, navWorldPoints = new Map(), navGridLookup = new Map();
+let scene, camera, renderer, composer, normalPass, ssaoEffect, toneMappingEffect, controls, world, kcc, playerBody, playerCollider, navGraph, navWorldPoints = new Map(), navGridLookup = new Map();
+let flashlightVolume;
 let flashlight, flashlightTarget, flashlightOn = true, battery = 100, exitDoor, exitPivot, exitCollider, exitOpen = false;
 let enemyGroup, enemyModel, enemyLight, enemyMixer, enemyClips = {}, enemyFallback = false, enemyProcedural = false, enemyAssetName = 'procedural hunter';
 let backroomLoaded = false, backroomGroup = null, backroomBounds = null, playerSpawn = null, enemySpawn = null, houseGroup = null, houseMixer = null, finaleActive = false, finaleClock = 0, receiverConsole = null;
@@ -97,7 +98,7 @@ function toCell(pos) {
 function openCell(r, c) { return walkable.has(r + ',' + c); }
 function box(w, h, d, material, pos, parent = scene) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.position.copy(pos); mesh.castShadow = false; mesh.receiveShadow = false; parent.add(mesh); return mesh;
+  mesh.position.copy(pos); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 function fixedBox(w, h, d, pos, rotationY = 0, tag = 'wall') {
   const q = { x: 0, y: Math.sin(rotationY / 2), z: 0, w: Math.cos(rotationY / 2) };
@@ -107,7 +108,7 @@ function fixedBox(w, h, d, pos, rotationY = 0, tag = 'wall') {
 }
 function cylinder(radius, height, material, pos, parent = scene, segments = 10) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, segments), material);
-  mesh.position.copy(pos); mesh.castShadow = false; parent.add(mesh); return mesh;
+  mesh.position.copy(pos); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 function addWall(w, d, pos) {
   // Batch static wall visuals to keep the level's draw-call count low.
@@ -123,8 +124,8 @@ function addLamp(row, col, power) {
   const p = cellPos(row, col);
   box(1.12, 0.11, 0.4, M.dark, new THREE.Vector3(p.x, WALL_H - 0.23, p.z));
   const tube = box(0.88, 0.035, 0.18, new THREE.MeshStandardMaterial({ color: 0xa9c2ca, emissive: 0x94b6c0, emissiveIntensity: 0.8 }), new THREE.Vector3(p.x, WALL_H - 0.3, p.z));
-  const light = new THREE.PointLight(0xaec8d0, power, 8, 2); light.position.set(p.x, WALL_H - 0.48, p.z); scene.add(light);
-  lamps.push({ tube, light, base: power, clock: Math.random() * 10 });
+  const light = new THREE.PointLight(0xc7e4f0, power * 2.8, 12, 1.65); light.position.set(p.x, WALL_H - 0.48, p.z); scene.add(light);
+  lamps.push({ tube, light, base: power * 2.8, clock: Math.random() * 10 });
 }
 function drawHospital() {
   const floorParts = [], ceilingParts = [];
@@ -139,12 +140,12 @@ function drawHospital() {
     if (!openCell(r + 1, c)) addWall(CELL, WALL_T, new THREE.Vector3(p.x, 0, p.z + CELL / 2));
   }
   const wallMesh = new THREE.Mesh(mergeGeometries(wallParts, false), M.wall);
-  scene.add(wallMesh); wallVisuals.push(wallMesh);
+  wallMesh.castShadow = true; wallMesh.receiveShadow = true; scene.add(wallMesh); wallVisuals.push(wallMesh);
   scene.add(new THREE.Mesh(mergeGeometries(trimParts, false), M.darkWall));
-  scene.add(new THREE.Mesh(mergeGeometries(floorParts, false), M.floor));
-  scene.add(new THREE.Mesh(mergeGeometries(ceilingParts, false), M.ceiling));
+  const floorMesh = new THREE.Mesh(mergeGeometries(floorParts, false), M.floor); floorMesh.receiveShadow = true; scene.add(floorMesh);
+  const ceilingMesh = new THREE.Mesh(mergeGeometries(ceilingParts, false), M.ceiling); ceilingMesh.receiveShadow = true; scene.add(ceilingMesh);
   for (const [r, c, power] of [[1,2,.72],[1,7,.45],[3,5,.6],[5,3,.65],[5,7,.4],[8,2,.35],[8,7,.52]]) addLamp(r, c, power);
-  buildBeds(); buildCurtains(); buildNurseStation(); buildHospitalDetails(); buildHospitalDoors();
+  buildBeds(); buildCurtains(); buildNurseStation(); buildHospitalDetails(); buildHospitalAtmosphere(); buildHospitalDoors();
 }
 function buildBeds() {
   for (const b of [{ r:1,c:2,rot:0 }, { r:1,c:7,rot:Math.PI/2 }, { r:3,c:5,rot:Math.PI/2 }, { r:8,c:2,rot:0 }]) {
@@ -163,17 +164,114 @@ function buildBeds() {
 }
 function buildNurseStation() {
   const p = cellPos(5,3);
+  const g = new THREE.Group(); g.position.copy(p); scene.add(g);
+  const brass = mat(0x75664b,.48,.62), upholstery = mat(0x343b3b,.96), wood = mat(0x292a28,.82), paper = mat(0xc5bdab,.98);
+  // Reception counter: layered kick plate, worn worktop, service lip and recessed front panels.
   fixedBox(3.25,1.08,1.1,new THREE.Vector3(p.x,.58,p.z-.65),0,'reception-desk');
-  box(3.25,1.08,1.1,M.dark,new THREE.Vector3(p.x,.58,p.z-.65));
-  box(3.45,.12,1.2,M.trim,new THREE.Vector3(p.x,1.18,p.z-.65));
-  box(2.35,.5,.06,M.metal,new THREE.Vector3(p.x,1.55,p.z-.95));
-  const screen = new THREE.MeshStandardMaterial({ color:0x101d1e, emissive:0x163c40, emissiveIntensity:.42 });
-  box(.8,.44,.045,screen,new THREE.Vector3(p.x+.55,1.58,p.z-.99));
-  const note = box(.44,.025,.34,M.paper,new THREE.Vector3(p.x-.72,1.27,p.z-.58));
-  note.userData.targetType = 'note'; interactive.push(note);
-  const lamp = new THREE.PointLight(0x6b999c,.35,3); lamp.position.set(p.x+.55,1.6,p.z-.9); scene.add(lamp);
+  box(3.25,1.08,1.1,M.dark,new THREE.Vector3(0,.58,-.65),g);
+  box(3.45,.12,1.2,M.trim,new THREE.Vector3(0,1.18,-.65),g);
+  box(3.2,.07,1.12,wood,new THREE.Vector3(0,.49,-.65),g);
+  box(3.16,.08,.045,brass,new THREE.Vector3(0,.22,-.085),g);
+  for(const x of [-1.12,0,1.12]){
+    box(.88,.53,.035,M.darkWall,new THREE.Vector3(x,.65,-.082),g);
+    box(.78,.035,.025,M.metal,new THREE.Vector3(x,.43,-.055),g);
+  }
+  // Raised privacy screen with a frosted upper edge and metal stanchions.
+  box(2.35,.5,.06,M.metal,new THREE.Vector3(0,1.55,-.95),g);
+  const glassMat = new THREE.MeshPhysicalMaterial({color:0x9fb4b1,roughness:.16,metalness:.08,transparent:true,opacity:.22,transmission:.25});
+  box(2.18,.4,.025,glassMat,new THREE.Vector3(0,1.57,-.91),g);
+  for(const x of [-1.05,1.05]) cylinder(.035,.56,brass,new THREE.Vector3(x,1.55,-.91),g,10);
+  // Working terminal, keyboard, mouse, desk phone and paperwork.
+  const screen = new THREE.MeshStandardMaterial({color:0x081416,emissive:0x174448,emissiveIntensity:.7,roughness:.32});
+  box(.82,.5,.06,M.dark,new THREE.Vector3(.62,1.61,-.49),g);
+  box(.75,.42,.025,screen,new THREE.Vector3(.62,1.62,-.455),g);
+  box(.09,.18,.09,M.metal,new THREE.Vector3(.62,1.31,-.49),g);
+  box(.42,.025,.22,M.darkWall,new THREE.Vector3(.62,1.25,-.38),g);
+  box(.58,.035,.2,M.metal,new THREE.Vector3(.45,1.25,-.3),g);
+  box(.17,.025,.2,M.dark,new THREE.Vector3(.96,1.25,-.3),g);
+  const phone=box(.34,.12,.25,M.darkWall,new THREE.Vector3(-.88,1.27,-.42),g);
+  box(.2,.035,.08,M.metal,new THREE.Vector3(-.88,1.34,-.42),g);
+  for(let n=0;n<9;n++)box(.035,.012,.025,M.paper,new THREE.Vector3(-1.0+(n%3)*.1,1.345,-.48+Math.floor(n/3)*.055),g);
+  for(let n=0;n<3;n++){
+    const file=box(.32,.045,.24,n===1?M.paper:paper,new THREE.Vector3(-.25,1.27+n*.045,-.32),g);
+    file.rotation.y=(n-1)*.09;
+    box(.12,.012,.018,mat(0x6e3935,.95),new THREE.Vector3(-.25,1.297+n*.045,-.2),g);
+  }
+  // A small articulated task lamp, deliberately the only warm pool of light at the desk.
+  const lampBase=cylinder(.13,.035,brass,new THREE.Vector3(1.25,1.27,-.38),g,16);
+  cylinder(.025,.34,M.metal,new THREE.Vector3(1.25,1.43,-.38),g,10);
+  const shade= new THREE.Mesh(new THREE.ConeGeometry(.16,.18,16,1,true),brass);shade.position.set(1.25,1.59,-.38);shade.rotation.x=Math.PI;g.add(shade);
+  const deskGlow=new THREE.PointLight(0xe3bd83,.28,2.2);deskGlow.position.set(1.25,1.52,-.38);g.add(deskGlow);
+  // Front waiting area: two connected vinyl chairs and a low, scuffed coffee table.
+  const waiting=new THREE.Group();waiting.position.set(p.x-1.1,0,p.z+1.55);scene.add(waiting);
+  for(let n=0;n<2;n++){
+    const x=n*.92;
+    box(.78,.13,.72,M.metal,new THREE.Vector3(x,.48,0),waiting);
+    box(.72,.16,.62,upholstery,new THREE.Vector3(x,.62,0),waiting);
+    box(.72,.78,.14,upholstery,new THREE.Vector3(x,.96,-.27),waiting);
+    for(const dx of [-.3,.3])cylinder(.035,.43,brass,new THREE.Vector3(x+dx,.22,.22),waiting,8);
+  }
+  const table=new THREE.Group();table.position.set(p.x+1.15,0,p.z+1.72);scene.add(table);
+  box(.72,.08,.5,wood,new THREE.Vector3(0,.48,0),table);
+  for(const x of [-.27,.27])for(const z of [-.17,.17])cylinder(.025,.46,M.metal,new THREE.Vector3(x,.23,z),table,8);
+  box(.28,.018,.2,paper,new THREE.Vector3(-.08,.53,-.02),table);
+  // Reception wall identity and patient wayfinding.
+  const plaqueCanvas=document.createElement('canvas');plaqueCanvas.width=768;plaqueCanvas.height=256;
+  const ctx=plaqueCanvas.getContext('2d');
+  ctx.fillStyle='#202626';ctx.fillRect(0,0,768,256);
+  ctx.strokeStyle='#a18d68';ctx.lineWidth=7;ctx.strokeRect(12,12,744,232);
+  ctx.fillStyle='#d8d1bd';ctx.font='bold 56px Georgia';ctx.textAlign='center';ctx.fillText('ST. AGNES',384,112);
+  ctx.font='26px monospace';ctx.fillStyle='#aab8b3';ctx.fillText('GENERAL HOSPITAL  •  EST. 1978',384,168);
+  const plaqueTex=new THREE.CanvasTexture(plaqueCanvas);plaqueTex.colorSpace=THREE.SRGBColorSpace;
+  const plaque=new THREE.Mesh(new THREE.PlaneGeometry(2.25,.75),new THREE.MeshStandardMaterial({map:plaqueTex,roughness:.78}));
+  plaque.position.set(p.x,2.62,p.z-2.48);scene.add(plaque);
+  const boardCanvas=document.createElement('canvas');boardCanvas.width=512;boardCanvas.height=512;
+  const bctx=boardCanvas.getContext('2d');bctx.fillStyle='#d4cbb5';bctx.fillRect(0,0,512,512);
+  bctx.fillStyle='#303c3b';bctx.fillRect(0,0,512,78);bctx.fillStyle='#e3dfd1';bctx.font='bold 34px monospace';bctx.fillText('PATIENT SERVICES',24,51);
+  bctx.font='25px monospace';bctx.fillStyle='#38413e';
+  ['01  WARD A  →','02  WARD B  →','03  SURGERY  →','04  RECORDS  →','B2  SERVICE  ↓'].forEach((t,n)=>bctx.fillText(t,28,145+n*65));
+  const boardTex=new THREE.CanvasTexture(boardCanvas);boardTex.colorSpace=THREE.SRGBColorSpace;
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),new THREE.MeshStandardMaterial({map:boardTex,roughness:.95}));
+  board.position.set(p.x+2.48,1.95,p.z-.5);board.rotation.y=-Math.PI/2;scene.add(board);
+  // Wall clock and a framed, water-damaged evacuation plan.
+  const clockFace=new THREE.Mesh(new THREE.CircleGeometry(.28,32),mat(0xc9c3b1,.9));clockFace.position.set(p.x-2.48,2.28,p.z-.55);clockFace.rotation.y=Math.PI/2;scene.add(clockFace);
+  const clockRim=new THREE.Mesh(new THREE.TorusGeometry(.3,.035,8,32),brass);clockRim.position.copy(clockFace.position);clockRim.rotation.y=Math.PI/2;scene.add(clockRim);
+  const hand=new THREE.Mesh(new THREE.BoxGeometry(.018,.2,.012),M.dark);hand.position.set(p.x-2.465,2.31,p.z-.58);hand.rotation.z=-.7;scene.add(hand);
+  const minute=new THREE.Mesh(new THREE.BoxGeometry(.015,.13,.012),M.dark);minute.position.set(p.x-2.46,2.25,p.z-.5);minute.rotation.z=1.1;scene.add(minute);
+  const posterCanvas=document.createElement('canvas');posterCanvas.width=384;posterCanvas.height=512;
+  const pc=posterCanvas.getContext('2d');pc.fillStyle='#c8c0aa';pc.fillRect(0,0,384,512);pc.fillStyle='#4c5651';pc.fillRect(0,0,384,72);
+  pc.fillStyle='#e5dfd0';pc.font='bold 24px monospace';pc.fillText('FIRE PLAN',24,45);
+  pc.strokeStyle='#8d5147';pc.lineWidth=8;pc.strokeRect(50,120,284,300);
+  for(let n=0;n<4;n++){pc.strokeStyle='#66736b';pc.lineWidth=5;pc.strokeRect(76+(n%2)*112,150+Math.floor(n/2)*110,82,78);}
+  pc.strokeStyle='#9a4d42';pc.lineWidth=8;pc.beginPath();pc.moveTo(90,390);pc.lineTo(285,145);pc.stroke();
+  const posterTex=new THREE.CanvasTexture(posterCanvas);posterTex.colorSpace=THREE.SRGBColorSpace;
+  const poster=new THREE.Mesh(new THREE.PlaneGeometry(.58,.78),new THREE.MeshStandardMaterial({map:posterTex,roughness:1}));
+  poster.position.set(p.x-2.48,1.45,p.z+.85);poster.rotation.y=Math.PI/2;scene.add(poster);
+  // Large rubber entry mat with a faded hospital seal.
+  const matCanvas=document.createElement('canvas');matCanvas.width=512;matCanvas.height=256;
+  const mc=matCanvas.getContext('2d');mc.fillStyle='#171b1b';mc.fillRect(0,0,512,256);
+  for(let x=12;x<512;x+=18)for(let y=12;y<256;y+=18){mc.fillStyle='#303535';mc.fillRect(x,y,8,8);}
+  mc.strokeStyle='#777363';mc.lineWidth=5;mc.strokeRect(10,10,492,236);
+  mc.fillStyle='#8b8878';mc.font='bold 38px Georgia';mc.textAlign='center';mc.fillText('ST. AGNES',256,145);
+  const matTex=new THREE.CanvasTexture(matCanvas);matTex.colorSpace=THREE.SRGBColorSpace;
+  const entryMat=new THREE.Mesh(new THREE.PlaneGeometry(2.5,1.05),new THREE.MeshStandardMaterial({map:matTex,roughness:1}));
+  entryMat.rotation.x=-Math.PI/2;entryMat.position.set(p.x+1.05,.006,p.z+2.15);scene.add(entryMat);
+  // Dying indoor plant in a cracked ceramic planter softens the empty corner.
+  const planter=new THREE.Group();planter.position.set(p.x-2.05,0,p.z+1.9);scene.add(planter);
+  const pot= new THREE.Mesh(new THREE.CylinderGeometry(.28,.21,.48,18),mat(0x55534b,.95));pot.position.y=.24;planter.add(pot);
+  cylinder(.2,.025,mat(0x292b28,.98),new THREE.Vector3(0,.49,0),planter,16);
+  const stemMat=mat(0x39483c,.98);
+  for(let n=0;n<7;n++){
+    const a=n*2.399, len=.55+(n%3)*.12;
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),stemMat);
+    leaf.scale.set(.55,1.8,.42);leaf.position.set(Math.cos(a)*len*.42,.75+(n%3)*.19,Math.sin(a)*len*.42);leaf.rotation.z=Math.cos(a)*.7;planter.add(leaf);
+  }
+  // The old reception bell is a small, usable-looking focal prop.
+  cylinder(.065,.025,brass,new THREE.Vector3(p.x-.12,1.27,p.z-.24),scene,16);
+  const bellTop=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),brass);bellTop.position.set(p.x-.12,1.31,p.z-.24);scene.add(bellTop);
+  const note=box(.42,.018,.3,M.paper,new THREE.Vector3(p.x-.7,1.27,p.z-.48));
+  note.userData.targetType='note';interactive.push(note);
 }
-
 function hospitalSign(text, position, rotationY = 0, width = 1.65) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
   const ctx = canvas.getContext('2d');
@@ -279,6 +377,81 @@ function buildHospitalDetails() {
   for(const [r,c] of [[2,5],[4,5],[6,5],[8,5]]) {
     const p=cellPos(r,c); box(.12,.1,2.4,M.metal,new THREE.Vector3(p.x+2.42,3.2,p.z),scene);
   }
+}
+
+// Layered environmental dressing: architectural trim, medical infrastructure and floor storytelling.
+function buildHospitalAtmosphere() {
+  const stainless = new THREE.MeshStandardMaterial({ color:0x657176, roughness:.34, metalness:.72 });
+  const enamel = new THREE.MeshStandardMaterial({ color:0xb9b7a9, roughness:.78, metalness:.08 });
+  const rubber = new THREE.MeshStandardMaterial({ color:0x171a1b, roughness:.92 });
+  const warning = new THREE.MeshStandardMaterial({ color:0x5a2925, roughness:.86 });
+  const glowBlue = new THREE.MeshStandardMaterial({ color:0x9ab8bd, emissive:0x5c8c98, emissiveIntensity:.48, roughness:.4 });
+  // Ceiling service conduits and recessed fluorescent fixtures give corridors a readable scale.
+  for (const [r,c] of [[1,4],[3,4],[5,2],[5,6],[8,5],[9,5]]) {
+    const p=cellPos(r,c), fixture=new THREE.Group(); fixture.position.set(p.x,WALL_H-.16,p.z); scene.add(fixture);
+    box(1.72,.12,.62,M.dark,new THREE.Vector3(0,0,0),fixture);
+    box(1.48,.035,.42,glowBlue,new THREE.Vector3(0,-.075,0),fixture);
+    const light=new THREE.PointLight(0xa9c5cb,.22,6,2); light.position.set(0,-.22,0); fixture.add(light);
+    for(const x of [-.72,.72]) box(.08,.035,.5,stainless,new THREE.Vector3(x,-.09,0),fixture);
+  }
+  // Medical gas outlets, call buttons and power rails along patient-room walls.
+  for(const [r,c,side] of [[1,2,1],[1,7,-1],[3,5,1],[8,2,1]]) {
+    const p=cellPos(r,c), panel=new THREE.Group(); panel.position.set(p.x+side*1.18,1.55,p.z-1.12); panel.rotation.y=side>0?Math.PI/2:-Math.PI/2; scene.add(panel);
+    box(.72,.48,.07,enamel,new THREE.Vector3(0,0,0),panel);
+    for(let i=0;i<3;i++){
+      const port=cylinder(.065,.035,i===1?warning:stainless,new THREE.Vector3(-.22+i*.22,.07,.055),panel,12); port.rotation.x=Math.PI/2;
+      box(.09,.035,.025,glowBlue,new THREE.Vector3(-.22+i*.22,-.12,.055),panel);
+    }
+    box(.16,.08,.035,warning,new THREE.Vector3(.22,-.19,.06),panel);
+  }
+  // Wall-mounted patient monitors with restrained green waveforms.
+  for(const [r,c,side] of [[1,2,-1],[1,7,1],[3,5,-1],[8,2,-1]]) {
+    const p=cellPos(r,c), monitor=new THREE.Group(); monitor.position.set(p.x+side*1.18,1.78,p.z+.35); monitor.rotation.y=side>0?-Math.PI/2:Math.PI/2; scene.add(monitor);
+    box(.68,.48,.12,rubber,new THREE.Vector3(0,0,0),monitor);
+    const screen=new THREE.Mesh(new THREE.PlaneGeometry(.57,.34),new THREE.MeshBasicMaterial({color:0x102b2a})); screen.position.z=.066; monitor.add(screen);
+    const points=[]; for(let i=0;i<32;i++){const x=-.26+i*.016;const y=(i%9===4||i%9===5)?.09:Math.sin(i*.8)*.018;points.push(new THREE.Vector3(x,y,.073));}
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x71b9a2})); monitor.add(line);
+    const status=new THREE.PointLight(0x3d9c80,.08,1.4);status.position.set(0,-.2,.18);monitor.add(status);
+  }
+  // Floor scuffs and dried contamination are transparent, irregular decals rather than flat coloured tiles.
+  let seed=781; const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const decalCanvas=document.createElement('canvas');decalCanvas.width=256;decalCanvas.height=256;
+  const ctx=decalCanvas.getContext('2d');ctx.clearRect(0,0,256,256);
+  for(let i=0;i<90;i++){const x=128+(rand()-.5)*150,y=128+(rand()-.5)*150,rx=2+rand()*15,ry=2+rand()*9;ctx.fillStyle='rgba(26,20,18,'+(.025+rand()*.09)+')';ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*Math.PI,0,Math.PI*2);ctx.fill();}
+  const decalTexture=new THREE.CanvasTexture(decalCanvas);decalTexture.colorSpace=THREE.SRGBColorSpace;
+  const decalMaterial=new THREE.MeshBasicMaterial({map:decalTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  for(const [r,c] of [[1,3],[2,4],[3,5],[5,2],[5,7],[7,2],[8,6],[9,4]]){
+    const p=cellPos(r,c),decal=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.0),decalMaterial);decal.rotation.x=-Math.PI/2;decal.position.set(p.x,.002,p.z);decal.rotation.z=rand()*Math.PI;scene.add(decal);
+  }
+  // Rusted service pipework, cable trays and junction boxes in the B2 wing.
+  const service=cellPos(7,2),rack=new THREE.Group();rack.position.copy(service);scene.add(rack);
+  for(const [y,z,rad] of [[3.12,-2.18,.055],[2.94,-1.98,.085],[2.76,-1.78,.045]]){
+    const pipe=cylinder(rad,4.65,stainless,new THREE.Vector3(0,y,z),rack,14);pipe.rotation.z=Math.PI/2;
+    for(const x of [-1.8,-.6,.6,1.8]){const clamp=cylinder(rad*1.5,.08,M.dark,new THREE.Vector3(x,y,z),rack,12);clamp.rotation.z=Math.PI/2;}
+  }
+  box(1.0,.12,.24,M.dark,new THREE.Vector3(0,3.31,-2.22),rack);
+  for(let i=0;i<8;i++)box(.025,.025,.25,warning,new THREE.Vector3(-.42+i*.12,3.39,-2.22),rack);
+  const junction=box(.52,.68,.2,M.darkWall,new THREE.Vector3(-2.05,1.72,-1.82),rack);
+  box(.32,.18,.025,warning,new THREE.Vector3(-2.05,1.84,-1.70),rack);
+  const alarm=new THREE.PointLight(0xa52c28,.16,2.4);alarm.position.set(-2.05,2.1,-1.55);rack.add(alarm);
+  // Operating theatre gets a proper multi-bulb surgical head and articulated arm.
+  const op=cellPos(3,5),arm=new THREE.Group();arm.position.set(op.x-.65,3.18,op.z-.25);scene.add(arm);
+  cylinder(.055,.52,stainless,new THREE.Vector3(0,.05,0),arm,12);
+  const head=new THREE.Group();head.position.set(0,-.22,0);arm.add(head);
+  cylinder(.48,.12,stainless,new THREE.Vector3(0,0,0),head,24);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const bulb=new THREE.Mesh(new THREE.CircleGeometry(.075,12),new THREE.MeshBasicMaterial({color:0xd8e7df}));bulb.position.set(Math.cos(a)*.3,-.065,Math.sin(a)*.3);bulb.rotation.x=-Math.PI/2;head.add(bulb);}
+  const surgicalBeam=new THREE.SpotLight(0xd6e4dc,1.15,5,Math.PI/5,.7,1.5);surgicalBeam.position.set(op.x-.65,2.9,op.z-.25);surgicalBeam.target.position.set(op.x+1.35,.9,op.z+.45);scene.add(surgicalBeam,surgicalBeam.target);
+  // ECHO lab: glass specimen cylinders and a cold instrument status strip.
+  const lab=cellPos(8,7),specimens=new THREE.Group();specimens.position.set(lab.x+.72,0,lab.z-.18);scene.add(specimens);
+  const glass=new THREE.MeshPhysicalMaterial({color:0x8bb9b6,roughness:.12,metalness:.08,transparent:true,opacity:.3,transmission:.25});
+  for(let i=0;i<3;i++){
+    const x=-.48+i*.48;
+    cylinder(.13,.46,glass,new THREE.Vector3(x,1.22,0),specimens,18);
+    cylinder(.135,.035,stainless,new THREE.Vector3(x,1.0,0),specimens,18);
+    cylinder(.135,.035,stainless,new THREE.Vector3(x,1.45,0),specimens,18);
+    const fluid=cylinder(.095,.16,mat(0x6c292d,.28,.12),new THREE.Vector3(x,1.17,0),specimens,16);
+  }
+  const labStrip=new THREE.PointLight(0x4e9c91,.3,3);labStrip.position.set(lab.x,1.6,lab.z+.4);scene.add(labStrip);
 }
 
 function buildCurtains() {
@@ -800,20 +973,41 @@ async function loadOptionalAssets() {
   } catch { /* Optional asset: missing or malformed tile never blocks startup. */ }
 }
 function setupRenderer() {
-  renderer = new THREE.WebGLRenderer({canvas:$('game-canvas'),antialias:false,powerPreference:'high-performance',stencil:false});
+  renderer = new THREE.WebGLRenderer({canvas:$('game-canvas'),antialias:true,powerPreference:'high-performance',stencil:false});
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25)); renderer.setSize(innerWidth,innerHeight,false);
-  renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.84;
-  scene = new THREE.Scene(); scene.background=new THREE.Color(0x030406); scene.fog=new THREE.FogExp2(0x080a0d,.0175);
+  renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.NoToneMapping; renderer.toneMappingExposure=.84;
+  scene = new THREE.Scene(); scene.background=new THREE.Color(0x101419); scene.fog=new THREE.FogExp2(0x151a20,.012);
   camera = new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.05,90); camera.position.set(0,1.45,0); scene.add(camera);
   controls = new PointerLockControls(camera,document.body); controls.pointerSpeed=.78; controls.minPolarAngle=.2; controls.maxPolarAngle=Math.PI-.2;
   controls.addEventListener('unlock',()=>{if(state==='playing')pauseRun();});
   camera.add(new THREE.AudioListener());
-  scene.add(new THREE.HemisphereLight(0x5d6b78,0x080607,.42),new THREE.AmbientLight(0x4e515c,.12));
-  flashlight = new THREE.SpotLight(0xe4efff,62,23,Math.PI/7.2,.42,1.5);
+  scene.add(new THREE.HemisphereLight(0xb9cbd8,0x45413b,1.05),new THREE.AmbientLight(0x9aa5b2,.32));
+  // Low-energy local bounce fill improves indirect readability; this is not ray-traced GI.
+  const bounce = new THREE.PointLight(0x9aafbd,.38,18,2); bounce.position.set(0,2.65,0); scene.add(bounce);
+  flashlight = new THREE.SpotLight(0xe4efff,78,25,Math.PI/7.2,.48,1.35);
+  flashlight.castShadow = true; flashlight.shadow.mapSize.set(1024,1024); flashlight.shadow.camera.near=.15; flashlight.shadow.camera.far=26; flashlight.shadow.bias=-.00008; flashlight.shadow.normalBias=.025;
   flashlight.position.set(0,-.04,.05); flashlightTarget=new THREE.Object3D(); flashlightTarget.position.set(0,-.03,-1);
   camera.add(flashlight,flashlightTarget); flashlight.target=flashlightTarget;
-  // CSS film grain/vignette preserve atmosphere without an expensive full-screen GPU pipeline.
-  // Keep postprocessing available for future quality tiers; direct rendering is the safe baseline.
+  // Lightweight camera-attached scattering volume makes the flashlight beam visible in hospital haze.
+  const beamMaterial = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+    uniforms:{ beamColor:{value:new THREE.Color(0x9fb8c9)}, beamOpacity:{value:.075} },
+    vertexShader:'varying vec2 vUv; varying float vDepth; void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vDepth=-mv.z;gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform vec3 beamColor; uniform float beamOpacity; varying vec2 vUv; varying float vDepth; void main(){float edge=smoothstep(0.0,0.32,vUv.x)*smoothstep(0.0,0.32,1.0-vUv.x);float fade=smoothstep(0.0,0.12,vUv.y)*(1.0-smoothstep(0.78,1.0,vUv.y));float depthFade=1.0-smoothstep(2.0,9.0,vDepth);float a=edge*fade*depthFade*beamOpacity;if(a<0.002)discard;gl_FragColor=vec4(beamColor,a);}'
+  });
+  flashlightVolume = new THREE.Mesh(new THREE.CylinderGeometry(.08,.72,7.2,24,1,true),beamMaterial);
+  flashlightVolume.rotation.x=Math.PI/2; flashlightVolume.position.set(0,0,-3.7); camera.add(flashlightVolume);
+  // Retain the existing CSS grain/vignette and add depth-aware SSAO plus explicit ACES output.
+  composer = new EffectComposer(renderer,{multisampling:0,frameBufferType:THREE.HalfFloatType});
+  composer.addPass(new RenderPass(scene,camera));
+  normalPass = new NormalPass(scene,camera,{resolutionScale:.5});
+  composer.addPass(normalPass);
+  ssaoEffect = new SSAOEffect(camera,normalPass.texture,{blendFunction:BlendFunction.MULTIPLY,samples:8,rings:3,radius:.16,intensity:1.15,bias:.025,resolutionScale:.5,luminanceInfluence:.72});
+  composer.addPass(new EffectPass(camera,ssaoEffect));
+  toneMappingEffect = new ToneMappingEffect({mode:ToneMappingMode.ACES_FILMIC});
+  composer.addPass(new EffectPass(camera,toneMappingEffect));
+  composer.setSize(innerWidth,innerHeight);
   window.addEventListener('resize',onResize);
 }
 function onResize(){if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);composer?.setSize(innerWidth,innerHeight);}
@@ -868,7 +1062,7 @@ function updateHud() {
 }
 function startRun() {
   if(!world||!controls)return;
-  state='playing';elapsed=0;nextHospitalEvent=38;hospitalEventCount=0;hospitalEventCooldown=0;battery=100;flashlightOn=true;flashlight.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
+  state='playing';elapsed=0;nextHospitalEvent=38;hospitalEventCount=0;hospitalEventCooldown=0;battery=100;flashlightOn=true;flashlight.visible=true;if(flashlightVolume)flashlightVolume.visible=true;exitOpen=false;finaleActive=false;finaleClock=0;enemyMode='LURK';threat=0;searchClock=0;pathClock=0;verticalSpeed=0;bob=0;footstep=0;apparitionActive=false;apparitionClock=0;nextApparitionAt=32;isPlayerHidden=false;currentHideSpot=null;$('hide-overlay')?.classList.add('hidden');
   if(apparitionGroup)apparitionGroup.visible=false;
   if(houseGroup){scene.remove(houseGroup);houseGroup=null;houseMixer=null;}
   for(const door of hospitalDoors)setHospitalDoorState(door,true);
@@ -892,7 +1086,7 @@ function endRun(won) {
   $('end-copy').textContent=won?'The receiver accepts the inversion. The hospital goes silent. Then a front door opens at the end of the sealed ward corridor. The monitor prints: SUBJECT 09 HAS BEEN COPIED. The intercom speaks in your voice, from somewhere behind you: “Welcome home.”':'The Attendant reaches you. The intercom announces: “Subject 09 returned to containment.” A monitor begins beeping beneath the silence.';
   cue(won?'door':'sting',won?.12:.3);
 }
-function toggleFlashlight(){if(state!=='playing')return;if(battery<=.5){flashlightOn=false;flashlight.visible=false;showMessage('The flashlight battery is dead.',1.8);cue('click');return;}flashlightOn=!flashlightOn;flashlight.visible=flashlightOn;cue('click',.08);}
+function toggleFlashlight(){if(state!=='playing')return;if(battery<=.5){flashlightOn=false;flashlight.visible=false;if(flashlightVolume)flashlightVolume.visible=false;showMessage('The flashlight battery is dead.',1.8);cue('click');return;}flashlightOn=!flashlightOn;flashlight.visible=flashlightOn;if(flashlightVolume)flashlightVolume.visible=flashlightOn;cue('click',.08);}
 function interact(target) {
   if(!target)return;
   const data=target.userData||{};
