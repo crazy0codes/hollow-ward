@@ -32,7 +32,43 @@ const M = {
   mattress: mat(0x77766e, 0.95), sheet: mat(0x96958a, 0.98), dark: mat(0x111216, 0.93),
   rust: mat(0x55272b, 0.9), key: new THREE.MeshStandardMaterial({ color: 0xcba34d, roughness: 0.28, metalness: 0.74, emissive: 0x4a2905, emissiveIntensity: 0.5 }),
   paper: mat(0xcac3ae, 1),
+
 };
+function makeGrimeTexture(kind) {
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  let seed=kind==='wall'?173:419;
+  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  if(kind==='wall'){
+    ctx.fillStyle='#77766f';ctx.fillRect(0,0,512,512);
+    for(let i=0;i<1800;i++){
+      const x=rand()*512,y=rand()*512,r=1+rand()*13;
+      ctx.fillStyle=rand()>.5?'rgba(25,29,28,.055)':'rgba(226,218,198,.045)';
+      ctx.beginPath();ctx.ellipse(x,y,r,r*(.25+rand()*.8),0,0,Math.PI*2);ctx.fill();
+    }
+    for(let i=0;i<26;i++){
+      const x=rand()*512,w=2+rand()*16,h=35+rand()*240;
+      const g=ctx.createLinearGradient(x,0,x+w,h);
+      g.addColorStop(0,'rgba(24,31,30,0)');g.addColorStop(.45,'rgba(25,32,31,.16)');g.addColorStop(1,'rgba(25,32,31,0)');
+      ctx.fillStyle=g;ctx.fillRect(x,0,w,h);
+    }
+    for(let i=0;i<120;i++){ctx.fillStyle='rgba(35,31,27,.22)';ctx.fillRect(rand()*512,rand()*512,1+rand()*5,1+rand()*3);}
+  }else{
+    ctx.fillStyle='#55595a';ctx.fillRect(0,0,512,512);
+    for(let x=0;x<=512;x+=128){ctx.fillStyle='rgba(13,16,17,.5)';ctx.fillRect(x,0,3,512);}
+    for(let y=0;y<=512;y+=128){ctx.fillStyle='rgba(13,16,17,.5)';ctx.fillRect(0,y,512,3);}
+    for(let i=0;i<900;i++){const x=rand()*512,y=rand()*512;ctx.fillStyle=rand()>.5?'rgba(220,215,194,.045)':'rgba(8,10,11,.11)';ctx.beginPath();ctx.arc(x,y,rand()*5,0,Math.PI*2);ctx.fill();}
+    for(let i=0;i<24;i++){ctx.strokeStyle='rgba(15,17,17,.16)';ctx.lineWidth=1+rand()*2;ctx.beginPath();const x=rand()*512,y=rand()*512;ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*100,y+(rand()-.5)*50);ctx.stroke();}
+  }
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(kind==='wall'?2.5:2,kind==='wall'?1.5:2);
+  texture.anisotropy=4;return texture;
+}
+const wallGrime=makeGrimeTexture('wall'), floorGrime=makeGrimeTexture('floor');
+M.wall.map=wallGrime;M.wall.bumpMap=wallGrime;M.wall.bumpScale=.075;M.wall.roughnessMap=wallGrime;
+M.darkWall.map=wallGrime;M.darkWall.bumpMap=wallGrime;M.darkWall.bumpScale=.045;
+M.floor.map=floorGrime;M.floor.bumpMap=floorGrime;M.floor.bumpScale=.035;M.floor.roughnessMap=floorGrime;
+M.ceiling.map=wallGrime;M.ceiling.bumpMap=wallGrime;M.ceiling.bumpScale=.018;
 let scene, camera, renderer, composer, controls, world, kcc, playerBody, playerCollider, navGraph, navWorldPoints = new Map(), navGridLookup = new Map();
 let flashlight, flashlightTarget, flashlightOn = true, battery = 100, exitDoor, exitPivot, exitCollider, exitOpen = false;
 let enemyGroup, enemyModel, enemyLight, enemyMixer, enemyClips = {}, enemyFallback = false, enemyProcedural = false, enemyAssetName = 'procedural hunter';
@@ -144,8 +180,11 @@ function hospitalSign(text, position, rotationY = 0, width = 1.65) {
   panel.position.copy(position); panel.rotation.y=rotationY; scene.add(panel); return panel;
 }
 function buildHospitalDetails() {
-  hospitalSign('ST AGNES / RECOVERY WING',new THREE.Vector3(0,2.72,cellPos(5,0).z-2.62),0,2.5);
+  hospitalSign('ST AGNES / MAIN RECEPTION',new THREE.Vector3(cellPos(5,0).x,2.72,cellPos(5,0).z-2.62),0,2.35);
+  hospitalSign('WARD A / PATIENT ROOMS',new THREE.Vector3(cellPos(1,4).x,2.65,cellPos(1,4).z-2.62),0,1.85);
+  hospitalSign('WARD B / OBSERVATION',new THREE.Vector3(cellPos(5,8).x,2.65,cellPos(5,8).z-2.62),0,1.85);
   hospitalSign('SURGERY // RESTRICTED',new THREE.Vector3(cellPos(3,5).x,2.65,cellPos(3,5).z-2.62),0,2.0);
+  hospitalSign('ECHO RESEARCH / AUTHORIZED STAFF',new THREE.Vector3(cellPos(8,7).x,2.65,cellPos(8,7).z-2.62),0,2.3);
   hospitalSign('B2 / SERVICE ACCESS',new THREE.Vector3(cellPos(8,7).x,2.65,cellPos(8,7).z-2.62),0,1.8);
   for (const [r,c,rot] of [[1,4,0],[5,1,Math.PI/2],[5,8,Math.PI/2],[8,5,0]]) {
     const p=cellPos(r,c), rail=new THREE.Group(); rail.position.copy(p); rail.rotation.y=rot; scene.add(rail);
