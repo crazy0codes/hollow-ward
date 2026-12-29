@@ -413,6 +413,18 @@ async function loadBackroomEnvironment() {
     backroomGroup=null;backroomLoaded=false;return false;
   }
 }
+function isHospitalPointClear(position, clearance = 0.56) {
+  if (!wallVisuals.length) return true;
+  const origin = new THREE.Vector3(position.x, .95, position.z);
+  clearanceRaycaster.near = 0;
+  clearanceRaycaster.far = clearance;
+  for (const dir of clearanceDirections) {
+    clearanceRaycaster.set(origin, dir);
+    const hits = clearanceRaycaster.intersectObjects(wallVisuals, false);
+    if (hits.length && hits[0].distance < clearance) return false;
+  }
+  return true;
+}
 function isBackroomPointClear(position, clearance = 0.56) {
   if (!backroomLoaded || !backroomBounds || wallVisuals.length === 0) return true;
   const margin = 0.9;
@@ -978,9 +990,10 @@ function moveHunterToward(target,speed,dt) {
   offset.normalize();
   const step=Math.min(dist,speed*dt);
   const candidate=enemyGroup.position.clone().addScaledVector(offset,step);
-  // The route is generated from the imported geometry; guard each short move as well to avoid
-  // the creature clipping through a wall if a thin feature falls between graph samples.
-  if(backroomLoaded && (!navigationSegmentClear(enemyGroup.position,candidate) || !isBackroomPointClear(candidate,.5))) {
+  // Guard every short movement against the visible hospital walls and furniture.
+  // This is required for the procedural hospital too, not only imported legacy geometry.
+  if(!navigationSegmentClear(enemyGroup.position,candidate) || !isHospitalPointClear(candidate,.5) ||
+     (backroomLoaded && !isBackroomPointClear(candidate,.5))) {
     pathClock=0;
     return;
   }
