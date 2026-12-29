@@ -163,17 +163,114 @@ function buildBeds() {
 }
 function buildNurseStation() {
   const p = cellPos(5,3);
+  const g = new THREE.Group(); g.position.copy(p); scene.add(g);
+  const brass = mat(0x75664b,.48,.62), upholstery = mat(0x343b3b,.96), wood = mat(0x292a28,.82), paper = mat(0xc5bdab,.98);
+  // Reception counter: layered kick plate, worn worktop, service lip and recessed front panels.
   fixedBox(3.25,1.08,1.1,new THREE.Vector3(p.x,.58,p.z-.65),0,'reception-desk');
-  box(3.25,1.08,1.1,M.dark,new THREE.Vector3(p.x,.58,p.z-.65));
-  box(3.45,.12,1.2,M.trim,new THREE.Vector3(p.x,1.18,p.z-.65));
-  box(2.35,.5,.06,M.metal,new THREE.Vector3(p.x,1.55,p.z-.95));
-  const screen = new THREE.MeshStandardMaterial({ color:0x101d1e, emissive:0x163c40, emissiveIntensity:.42 });
-  box(.8,.44,.045,screen,new THREE.Vector3(p.x+.55,1.58,p.z-.99));
-  const note = box(.44,.025,.34,M.paper,new THREE.Vector3(p.x-.72,1.27,p.z-.58));
-  note.userData.targetType = 'note'; interactive.push(note);
-  const lamp = new THREE.PointLight(0x6b999c,.35,3); lamp.position.set(p.x+.55,1.6,p.z-.9); scene.add(lamp);
+  box(3.25,1.08,1.1,M.dark,new THREE.Vector3(0,.58,-.65),g);
+  box(3.45,.12,1.2,M.trim,new THREE.Vector3(0,1.18,-.65),g);
+  box(3.2,.07,1.12,wood,new THREE.Vector3(0,.49,-.65),g);
+  box(3.16,.08,.045,brass,new THREE.Vector3(0,.22,-.085),g);
+  for(const x of [-1.12,0,1.12]){
+    box(.88,.53,.035,M.darkWall,new THREE.Vector3(x,.65,-.082),g);
+    box(.78,.035,.025,M.metal,new THREE.Vector3(x,.43,-.055),g);
+  }
+  // Raised privacy screen with a frosted upper edge and metal stanchions.
+  box(2.35,.5,.06,M.metal,new THREE.Vector3(0,1.55,-.95),g);
+  const glassMat = new THREE.MeshPhysicalMaterial({color:0x9fb4b1,roughness:.16,metalness:.08,transparent:true,opacity:.22,transmission:.25});
+  box(2.18,.4,.025,glassMat,new THREE.Vector3(0,1.57,-.91),g);
+  for(const x of [-1.05,1.05]) cylinder(.035,.56,brass,new THREE.Vector3(x,1.55,-.91),g,10);
+  // Working terminal, keyboard, mouse, desk phone and paperwork.
+  const screen = new THREE.MeshStandardMaterial({color:0x081416,emissive:0x174448,emissiveIntensity:.7,roughness:.32});
+  box(.82,.5,.06,M.dark,new THREE.Vector3(.62,1.61,-.49),g);
+  box(.75,.42,.025,screen,new THREE.Vector3(.62,1.62,-.455),g);
+  box(.09,.18,.09,M.metal,new THREE.Vector3(.62,1.31,-.49),g);
+  box(.42,.025,.22,M.darkWall,new THREE.Vector3(.62,1.25,-.38),g);
+  box(.58,.035,.2,M.metal,new THREE.Vector3(.45,1.25,-.3),g);
+  box(.17,.025,.2,M.dark,new THREE.Vector3(.96,1.25,-.3),g);
+  const phone=box(.34,.12,.25,M.darkWall,new THREE.Vector3(-.88,1.27,-.42),g);
+  box(.2,.035,.08,M.metal,new THREE.Vector3(-.88,1.34,-.42),g);
+  for(let n=0;n<9;n++)box(.035,.012,.025,M.paper,new THREE.Vector3(-1.0+(n%3)*.1,1.345,-.48+Math.floor(n/3)*.055),g);
+  for(let n=0;n<3;n++){
+    const file=box(.32,.045,.24,n===1?M.paper:paper,new THREE.Vector3(-.25,1.27+n*.045,-.32),g);
+    file.rotation.y=(n-1)*.09;
+    box(.12,.012,.018,mat(0x6e3935,.95),new THREE.Vector3(-.25,1.297+n*.045,-.2),g);
+  }
+  // A small articulated task lamp, deliberately the only warm pool of light at the desk.
+  const lampBase=cylinder(.13,.035,brass,new THREE.Vector3(1.25,1.27,-.38),g,16);
+  cylinder(.025,.34,M.metal,new THREE.Vector3(1.25,1.43,-.38),g,10);
+  const shade= new THREE.Mesh(new THREE.ConeGeometry(.16,.18,16,1,true),brass);shade.position.set(1.25,1.59,-.38);shade.rotation.x=Math.PI;g.add(shade);
+  const deskGlow=new THREE.PointLight(0xe3bd83,.28,2.2);deskGlow.position.set(1.25,1.52,-.38);g.add(deskGlow);
+  // Front waiting area: two connected vinyl chairs and a low, scuffed coffee table.
+  const waiting=new THREE.Group();waiting.position.set(p.x-1.1,0,p.z+1.55);scene.add(waiting);
+  for(let n=0;n<2;n++){
+    const x=n*.92;
+    box(.78,.13,.72,M.metal,new THREE.Vector3(x,.48,0),waiting);
+    box(.72,.16,.62,upholstery,new THREE.Vector3(x,.62,0),waiting);
+    box(.72,.78,.14,upholstery,new THREE.Vector3(x,.96,-.27),waiting);
+    for(const dx of [-.3,.3])cylinder(.035,.43,brass,new THREE.Vector3(x+dx,.22,.22),waiting,8);
+  }
+  const table=new THREE.Group();table.position.set(p.x+1.15,0,p.z+1.72);scene.add(table);
+  box(.72,.08,.5,wood,new THREE.Vector3(0,.48,0),table);
+  for(const x of [-.27,.27])for(const z of [-.17,.17])cylinder(.025,.46,M.metal,new THREE.Vector3(x,.23,z),table,8);
+  box(.28,.018,.2,paper,new THREE.Vector3(-.08,.53,-.02),table);
+  // Reception wall identity and patient wayfinding.
+  const plaqueCanvas=document.createElement('canvas');plaqueCanvas.width=768;plaqueCanvas.height=256;
+  const ctx=plaqueCanvas.getContext('2d');
+  ctx.fillStyle='#202626';ctx.fillRect(0,0,768,256);
+  ctx.strokeStyle='#a18d68';ctx.lineWidth=7;ctx.strokeRect(12,12,744,232);
+  ctx.fillStyle='#d8d1bd';ctx.font='bold 56px Georgia';ctx.textAlign='center';ctx.fillText('ST. AGNES',384,112);
+  ctx.font='26px monospace';ctx.fillStyle='#aab8b3';ctx.fillText('GENERAL HOSPITAL  •  EST. 1978',384,168);
+  const plaqueTex=new THREE.CanvasTexture(plaqueCanvas);plaqueTex.colorSpace=THREE.SRGBColorSpace;
+  const plaque=new THREE.Mesh(new THREE.PlaneGeometry(2.25,.75),new THREE.MeshStandardMaterial({map:plaqueTex,roughness:.78}));
+  plaque.position.set(p.x,2.62,p.z-2.48);scene.add(plaque);
+  const boardCanvas=document.createElement('canvas');boardCanvas.width=512;boardCanvas.height=512;
+  const bctx=boardCanvas.getContext('2d');bctx.fillStyle='#d4cbb5';bctx.fillRect(0,0,512,512);
+  bctx.fillStyle='#303c3b';bctx.fillRect(0,0,512,78);bctx.fillStyle='#e3dfd1';bctx.font='bold 34px monospace';bctx.fillText('PATIENT SERVICES',24,51);
+  bctx.font='25px monospace';bctx.fillStyle='#38413e';
+  ['01  WARD A  →','02  WARD B  →','03  SURGERY  →','04  RECORDS  →','B2  SERVICE  ↓'].forEach((t,n)=>bctx.fillText(t,28,145+n*65));
+  const boardTex=new THREE.CanvasTexture(boardCanvas);boardTex.colorSpace=THREE.SRGBColorSpace;
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),new THREE.MeshStandardMaterial({map:boardTex,roughness:.95}));
+  board.position.set(p.x+2.48,1.95,p.z-.5);board.rotation.y=-Math.PI/2;scene.add(board);
+  // Wall clock and a framed, water-damaged evacuation plan.
+  const clockFace=new THREE.Mesh(new THREE.CircleGeometry(.28,32),mat(0xc9c3b1,.9));clockFace.position.set(p.x-2.48,2.28,p.z-.55);clockFace.rotation.y=Math.PI/2;scene.add(clockFace);
+  const clockRim=new THREE.Mesh(new THREE.TorusGeometry(.3,.035,8,32),brass);clockRim.position.copy(clockFace.position);clockRim.rotation.y=Math.PI/2;scene.add(clockRim);
+  const hand=new THREE.Mesh(new THREE.BoxGeometry(.018,.2,.012),M.dark);hand.position.set(p.x-2.465,2.31,p.z-.58);hand.rotation.z=-.7;scene.add(hand);
+  const minute=new THREE.Mesh(new THREE.BoxGeometry(.015,.13,.012),M.dark);minute.position.set(p.x-2.46,2.25,p.z-.5);minute.rotation.z=1.1;scene.add(minute);
+  const posterCanvas=document.createElement('canvas');posterCanvas.width=384;posterCanvas.height=512;
+  const pc=posterCanvas.getContext('2d');pc.fillStyle='#c8c0aa';pc.fillRect(0,0,384,512);pc.fillStyle='#4c5651';pc.fillRect(0,0,384,72);
+  pc.fillStyle='#e5dfd0';pc.font='bold 24px monospace';pc.fillText('FIRE PLAN',24,45);
+  pc.strokeStyle='#8d5147';pc.lineWidth=8;pc.strokeRect(50,120,284,300);
+  for(let n=0;n<4;n++){pc.strokeStyle='#66736b';pc.lineWidth=5;pc.strokeRect(76+(n%2)*112,150+Math.floor(n/2)*110,82,78);}
+  pc.strokeStyle='#9a4d42';pc.lineWidth=8;pc.beginPath();pc.moveTo(90,390);pc.lineTo(285,145);pc.stroke();
+  const posterTex=new THREE.CanvasTexture(posterCanvas);posterTex.colorSpace=THREE.SRGBColorSpace;
+  const poster=new THREE.Mesh(new THREE.PlaneGeometry(.58,.78),new THREE.MeshStandardMaterial({map:posterTex,roughness:1}));
+  poster.position.set(p.x-2.48,1.45,p.z+.85);poster.rotation.y=Math.PI/2;scene.add(poster);
+  // Large rubber entry mat with a faded hospital seal.
+  const matCanvas=document.createElement('canvas');matCanvas.width=512;matCanvas.height=256;
+  const mc=matCanvas.getContext('2d');mc.fillStyle='#171b1b';mc.fillRect(0,0,512,256);
+  for(let x=12;x<512;x+=18)for(let y=12;y<256;y+=18){mc.fillStyle='#303535';mc.fillRect(x,y,8,8);}
+  mc.strokeStyle='#777363';mc.lineWidth=5;mc.strokeRect(10,10,492,236);
+  mc.fillStyle='#8b8878';mc.font='bold 38px Georgia';mc.textAlign='center';mc.fillText('ST. AGNES',256,145);
+  const matTex=new THREE.CanvasTexture(matCanvas);matTex.colorSpace=THREE.SRGBColorSpace;
+  const entryMat=new THREE.Mesh(new THREE.PlaneGeometry(2.5,1.05),new THREE.MeshStandardMaterial({map:matTex,roughness:1}));
+  entryMat.rotation.x=-Math.PI/2;entryMat.position.set(p.x+1.05,.006,p.z+2.15);scene.add(entryMat);
+  // Dying indoor plant in a cracked ceramic planter softens the empty corner.
+  const planter=new THREE.Group();planter.position.set(p.x-2.05,0,p.z+1.9);scene.add(planter);
+  const pot= new THREE.Mesh(new THREE.CylinderGeometry(.28,.21,.48,18),mat(0x55534b,.95));pot.position.y=.24;planter.add(pot);
+  cylinder(.2,.025,mat(0x292b28,.98),new THREE.Vector3(0,.49,0),planter,16);
+  const stemMat=mat(0x39483c,.98);
+  for(let n=0;n<7;n++){
+    const a=n*2.399, len=.55+(n%3)*.12;
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),stemMat);
+    leaf.scale.set(.55,1.8,.42);leaf.position.set(Math.cos(a)*len*.42,.75+(n%3)*.19,Math.sin(a)*len*.42);leaf.rotation.z=Math.cos(a)*.7;planter.add(leaf);
+  }
+  // The old reception bell is a small, usable-looking focal prop.
+  cylinder(.065,.025,brass,new THREE.Vector3(p.x-.12,1.27,p.z-.24),scene,16);
+  const bellTop=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),brass);bellTop.position.set(p.x-.12,1.31,p.z-.24);scene.add(bellTop);
+  const note=box(.42,.018,.3,M.paper,new THREE.Vector3(p.x-.7,1.27,p.z-.48));
+  note.userData.targetType='note';interactive.push(note);
 }
-
 function hospitalSign(text, position, rotationY = 0, width = 1.65) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
   const ctx = canvas.getContext('2d');
