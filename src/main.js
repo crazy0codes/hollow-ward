@@ -405,7 +405,7 @@ function findSafeEnvironmentPosition(preferred, maxRadius = CELL, clearance = 0.
   return base;
 }
 function buildHidingSpots() {
-  const preferences = [cellPos(2,1), cellPos(6,9), cellPos(8,7)];
+  const preferences = [cellPos(3,1), cellPos(6,9), cellPos(7,8)];
   const used = [];
   const rotations = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
   hidingSpots = [];
@@ -1115,7 +1115,7 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
       return {mode:enemyMode,pathLength:enemyPath.length,startDistance:enemyGroup.position.distanceTo(player),visible};
     },
     advanceHunterForTest(frames=30) { const count=Math.max(1,Math.min(180,Math.floor(frames))),dt=1/60;for(let i=0;i<count;i++){if(state!=='playing')break;updateEnemy(dt);}return this.enemyPosition; },
-    prepareHideTest() { if(!hidingSpots.length)return false;const spot=hidingSpots[0],p=nearestNavigationPoint(spot.position);playerBody.setTranslation({x:p.x,y:.88,z:p.z},true);camera.position.set(p.x,1.45,p.z);camera.updateMatrixWorld();nearestInteractable=spot;return {x:p.x,y:p.y,z:p.z}; },
+    prepareHideTest(index=0) { if(!hidingSpots[index])return false;const spot=hidingSpots[index],p=nearestNavigationPoint(spot.position);playerBody.setTranslation({x:p.x,y:.88,z:p.z},true);camera.position.set(p.x,1.45,p.z);camera.updateMatrixWorld();nearestInteractable=spot;return {x:p.x,y:p.y,z:p.z}; },
     get enemyPosition() { return enemyGroup ? {x:enemyGroup.position.x,y:enemyGroup.position.y,z:enemyGroup.position.z} : null; },
     get enemyMode() { return enemyMode; },
     get hidden() { return isPlayerHidden; },
