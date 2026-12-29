@@ -131,6 +131,48 @@ function buildNurseStation() {
   note.userData.targetType = 'note'; interactive.push(note);
   const lamp = new THREE.PointLight(0x6b999c,.35,3); lamp.position.set(p.x+.55,1.6,p.z-.9); scene.add(lamp);
 }
+
+function hospitalSign(text, position, rotationY = 0, width = 1.65) {
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#171b1c'; ctx.fillRect(0,0,512,128);
+  ctx.strokeStyle = '#7c8580'; ctx.lineWidth = 5; ctx.strokeRect(5,5,502,118);
+  ctx.fillStyle = '#c4c4b7'; ctx.font = '600 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text.toUpperCase(),256,64,470);
+  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(width,.42),new THREE.MeshStandardMaterial({map:texture,roughness:.88,metalness:.12}));
+  panel.position.copy(position); panel.rotation.y=rotationY; scene.add(panel); return panel;
+}
+function buildHospitalDetails() {
+  hospitalSign('ST AGNES / RECOVERY WING',new THREE.Vector3(0,2.72,cellPos(5,0).z-2.62),0,2.5);
+  hospitalSign('SURGERY // RESTRICTED',new THREE.Vector3(cellPos(3,5).x,2.65,cellPos(3,5).z-2.62),0,2.0);
+  hospitalSign('B2 / SERVICE ACCESS',new THREE.Vector3(cellPos(8,7).x,2.65,cellPos(8,7).z-2.62),0,1.8);
+  for (const [r,c,rot] of [[1,4,0],[5,1,Math.PI/2],[5,8,Math.PI/2],[8,5,0]]) {
+    const p=cellPos(r,c), rail=new THREE.Group(); rail.position.copy(p); rail.rotation.y=rot; scene.add(rail);
+    box(3.4,.075,.075,M.metal,new THREE.Vector3(0,.92,-2.42),rail);
+    for(const x of [-1.35,0,1.35]) box(.07,.34,.08,M.trim,new THREE.Vector3(x,.72,-2.42),rail);
+  }
+  const op=cellPos(3,5), trolley=new THREE.Group(); trolley.position.set(op.x+1.35,0,op.z+.45); scene.add(trolley);
+  box(1.05,.08,.62,M.metal,new THREE.Vector3(0,.78,0),trolley);
+  box(.98,.07,.55,M.darkWall,new THREE.Vector3(0,.32,0),trolley);
+  for(const x of [-.42,.42]) for(const z of [-.22,.22]) cylinder(.045,.62,M.metal,new THREE.Vector3(x,.34,z),trolley,8);
+  for(let i=0;i<3;i++) box(.18,.025,.12,M.paper,new THREE.Vector3(-.25+i*.25,.84,0),trolley);
+  const surgicalLamp=new THREE.Group(); surgicalLamp.position.set(op.x,3.05,op.z); scene.add(surgicalLamp);
+  cylinder(.38,.09,M.metal,new THREE.Vector3(0,0,0),surgicalLamp,16);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;const bulb=new THREE.Mesh(new THREE.CircleGeometry(.09,12),new THREE.MeshBasicMaterial({color:0xb7c5c2}));bulb.position.set(Math.cos(a)*.2,-.055,Math.sin(a)*.2);bulb.rotation.x=-Math.PI/2;surgicalLamp.add(bulb);}
+  const lab=cellPos(8,7), bench=new THREE.Group(); bench.position.copy(lab); scene.add(bench);
+  box(2.1,.14,.78,M.darkWall,new THREE.Vector3(0,.88,0),bench);
+  box(1.98,.08,.72,M.metal,new THREE.Vector3(0,.98,0),bench);
+  for(const x of [-.82,.82]) box(.09,.86,.1,M.metal,new THREE.Vector3(x,.43,0),bench);
+  box(.62,.5,.44,M.dark,new THREE.Vector3(-.42,1.27,-.08),bench);
+  box(.48,.34,.035,new THREE.MeshStandardMaterial({color:0x102020,emissive:0x174c48,emissiveIntensity:.55}),new THREE.Vector3(-.42,1.29,.15),bench);
+  for(let i=0;i<4;i++) box(.26,.018,.34,M.paper,new THREE.Vector3(.28+(i%2)*.32,1.04,-.12+Math.floor(i/2)*.2),bench);
+  const red=new THREE.PointLight(0x9d2028,.22,3);red.position.set(.75,1.25,.25);bench.add(red);
+  for(const [r,c] of [[2,5],[4,5],[6,5],[8,5]]) {
+    const p=cellPos(r,c); box(.12,.1,2.4,M.metal,new THREE.Vector3(p.x+2.42,3.2,p.z),scene);
+  }
+}
+
 function buildCurtains() {
   const fabric = new THREE.MeshStandardMaterial({ color:0x55575b, roughness:1, side:THREE.DoubleSide, transparent:true, opacity:.8 });
   for (const [r,c,axis] of [[3,2,'z'],[4,2,'z'],[7,2,'x'],[7,7,'x']]) {
