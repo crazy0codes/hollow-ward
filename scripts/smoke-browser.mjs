@@ -123,11 +123,24 @@ try {
   if (hideExit.hidden || hideExit.state !== 'playing') {
     throw new Error('E did not let the player leave the hiding locker: ' + JSON.stringify(hideExit));
   }
+
+  const partialReceiver = await page.evaluate(() => window.__HOLLOW_WARD__.activateReceiverForTest());
+  if (partialReceiver) throw new Error('The ECHO receiver accepted an incomplete signal.');
+  for (let i = 0; i < 3; i++) {
+    const activated = await page.evaluate(index => window.__HOLLOW_WARD__.activateRelayForTest(index), i);
+    if (!activated) throw new Error('Echo relay ' + i + ' did not activate.');
+  }
+  const relayCount = await page.evaluate(() => window.__HOLLOW_WARD__.relayCount);
+  if (relayCount !== 3) throw new Error('Expected all three Echo Relays to synchronize: ' + relayCount);
+  const finaleStarted = await page.evaluate(() => window.__HOLLOW_WARD__.activateReceiverForTest());
+  if (!finaleStarted) throw new Error('The ECHO receiver did not start the finale after all relays activated.');
+
   if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join('\n'));
 
-  console.log('BROWSER MOVEMENT + HUNTER + HIDING PASS');
+  console.log('BROWSER MOVEMENT + HUNTER + HIDING + OBJECTIVE PASS');
   console.log('Environment: ' + levelInfo.environment + '; walkable cells: ' + levelInfo.navigationNodes + '; hiding lockers: ' + levelInfo.hidingSpots);
   console.log('Hunter chase: ' + hunterTravel.toFixed(2) + ' units in 0.4 simulated seconds');
+  console.log('Echo objective: 3 relays synchronized; receiver gate and finale passed.');
 
   console.log('BROWSER MOVEMENT PASS');
   console.log('Forward movement: ' + forwardDistance.toFixed(2) + ' units in 1.2s');
