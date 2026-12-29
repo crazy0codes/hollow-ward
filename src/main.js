@@ -1202,6 +1202,7 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('smok
     activateReceiverForTest() { interact(receiverConsole);return finaleActive; },
     get enemyPosition() { return enemyGroup ? {x:enemyGroup.position.x,y:enemyGroup.position.y,z:enemyGroup.position.z} : null; },
     get enemyMode() { return enemyMode; },
+    emitNoiseForTest(strength=1.5) { const ok=emitHunterNoise(enemyGroup.position,strength);if(ok)updateEnemy(1/60);return {ok,mode:enemyMode}; },
     get hidden() { return isPlayerHidden; },
     get hidingSpotCount() { return hidingSpots.length; },
     get navigationNodeCount() { return backroomLoaded ? navWorldPoints.size : walkable.size; },
